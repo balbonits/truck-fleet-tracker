@@ -1,0 +1,418 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fleet Tracker — Review Guide</title>
+<style>
+  :root {
+    --bg: #ffffff;
+    --fg: #1a1d21;
+    --muted: #5c6670;
+    --rule: #e3e7eb;
+    --code-bg: #f5f7f9;
+    --accent: #0f766e;
+    --warn-bg: #fff8e6;
+    --warn-br: #e0b94a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1216;
+      --fg: #dfe4ea;
+      --muted: #939ca6;
+      --rule: #252b33;
+      --code-bg: #171c22;
+      --accent: #5eead4;
+      --warn-bg: #241f12;
+      --warn-br: #8a7128;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0 auto;
+    padding: 3rem 1.5rem 6rem;
+    max-width: 46rem;
+    background: var(--bg);
+    color: var(--fg);
+    font: 16px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  }
+  h1 { font-size: 1.9rem; line-height: 1.2; margin: 0 0 .4rem; letter-spacing: -.02em; }
+  h2 {
+    font-size: 1.3rem; margin: 3rem 0 1rem; padding-top: 1.2rem;
+    border-top: 1px solid var(--rule); letter-spacing: -.01em;
+  }
+  h3 { font-size: 1.02rem; margin: 2rem 0 .5rem; }
+  .sub { color: var(--muted); margin: 0 0 2rem; }
+  p, li { margin: .7rem 0; }
+  code {
+    background: var(--code-bg); padding: .12em .38em; border-radius: 4px;
+    font: 13.5px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  pre {
+    background: var(--code-bg); padding: .9rem 1.1rem; border-radius: 7px;
+    overflow-x: auto; border: 1px solid var(--rule);
+  }
+  pre code { background: none; padding: 0; font-size: 13px; }
+  .note {
+    background: var(--warn-bg); border-left: 3px solid var(--warn-br);
+    padding: .8rem 1.1rem; border-radius: 0 5px 5px 0; margin: 1.2rem 0;
+  }
+  .note p:first-child { margin-top: 0; }
+  .note p:last-child { margin-bottom: 0; }
+  .line { color: var(--accent); font-weight: 600; }
+  table { border-collapse: collapse; width: 100%; margin: 1.2rem 0; font-size: 14.5px; }
+  th, td { text-align: left; padding: .55rem .7rem; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; }
+  td code { font-size: 12.5px; white-space: nowrap; }
+  .q { font-weight: 600; margin-top: 1.4rem; }
+  .a { color: var(--muted); }
+  footer { margin-top: 4rem; padding-top: 1.2rem; border-top: 1px solid var(--rule); color: var(--muted); font-size: 14px; }
+</style>
+</head>
+<body>
+
+<h1>Fleet Tracker — Review Guide</h1>
+<p class="sub">Concepts covered while hand-coding this project. Re-read before the interview.</p>
+
+<h2>What this project is</h2>
+
+<p>A real-time fleet tracking console. A WebSocket server streams truck telemetry at
+10&nbsp;Hz; a React client renders it on a MapLibre map.</p>
+
+<p>It's a stand-in for the Anduril Frontend SWE role's actual domain — drone fleet
+tracking. Same engineering problems (high-frequency streams, map rendering, operator
+UX), non-sensitive subject matter.</p>
+
+<table>
+  <tr><th>Job requirement</th><th>Where it shows up here</th></tr>
+  <tr><td>Real-time, map-based interface for sensor data</td><td>WebSocket → MapLibre GeoJSON layer</td></tr>
+  <tr><td>Large data streams, performant rendering</td><td>rAF coalescing, keyed buffer, data-driven styles</td></tr>
+  <tr><td>Reduce operator cognitive burden</td><td>Selection, status clarity, connection health</td></tr>
+</table>
+
+<h2>Architecture</h2>
+
+<pre><code>server/index.ts        WebSocket server + telemetry simulator (Node, ws)
+        │
+        │  TelemetryMessage { type, seq, ts, positions[] }
+        ▼
+src/hooks/useFleetStream.ts   socket → validate → buffer → rAF flush → state
+        │
+        │  TruckPosition[]
+        ▼
+src/App.tsx            owns selectedTruckId
+        │
+        ▼
+src/components/FleetMap      imperative MapLibre instance in a ref
+</code></pre>
+
+<p>The client and server share one type definition (<code>src/types/types.ts</code>) for the
+wire format. That's why they live in the same repo — <code>tsc</code> enforces the contract on
+both ends, so the message shape can't drift.</p>
+
+<h2>TypeScript: return types</h2>
+
+<h3><code>void</code></h3>
+
+<pre><code>onSelectTruck: (id: string | null) =&gt; void;</code></pre>
+
+<p><code>void</code> is the return type. It means: <strong>I will ignore whatever you return.</strong></p>
+
+<p>It does <em>not</em> mean "must return undefined." TypeScript deliberately lets a
+value-returning function satisfy a <code>void</code> signature:</p>
+
+<pre><code>const onSelect: (id: string) =&gt; void = (id) =&gt; arr.push(id);
+// push returns a number — still fine</code></pre>
+
+<p>That flexibility is why you can pass <code>setSelectedTruckId</code> straight in as a prop
+with no wrapper. Callbacks are almost always typed <code>=&gt; void</code>.</p>
+
+<div class="note">
+<p><strong>The leniency is only for <em>contextual</em> typing</strong> — a function assigned to a
+<code>void</code>-returning type. A function whose own declaration says <code>: void</code> really can't
+return anything:</p>
+<pre><code>type VoidFunc = () =&gt; void;
+const f1: VoidFunc = () =&gt; true;   // ✅ contextual — allowed
+
+function f2(): void {
+    return true;                   // ❌ literal annotation — error
+}</code></pre>
+</div>
+
+<h3><code>void</code> vs <code>undefined</code></h3>
+
+<table>
+  <tr><th></th><th>Meaning</th></tr>
+  <tr><td><code>undefined</code></td><td>A real value handed back. You can store it, check it, branch on it. An answer that means "none."</td></tr>
+  <tr><td><code>void</code></td><td>There is no answer worth listening for. Don't inspect it.</td></tr>
+</table>
+
+<div class="note">
+<p><strong>Don't write <code>Truck | void</code>.</strong> TypeScript permits it, but you can't narrow or
+use the <code>void</code> half. <code>void</code> only makes sense as the <em>whole</em> return type.</p>
+<p>For "might not be there," use <code>Truck | undefined</code> — that's the one you can check.</p>
+</div>
+
+<h3>Inference, and honesty about absence</h3>
+
+<p>You annotate return types on the <em>type</em> side (props, type aliases). On
+implementations, let TypeScript infer:</p>
+
+<pre><code>const getTruck = (truckId: string) =&gt; trucks.find((t) =&gt; t.id === truckId);
+// inferred: (truckId: string) =&gt; Truck | undefined</code></pre>
+
+<p>Note the <code>| undefined</code>. A lookup that can miss returns it. Declaring
+<code>=&gt; Truck</code> is a promise it always finds one — and TS will make you prove it. Narrow
+before use:</p>
+
+<pre><code>const truck = getTruck(id);
+if (!truck) return;   // below this line, truck is Truck</code></pre>
+
+<h2>React: <code>useEffect</code> dependency arrays</h2>
+
+<p>One rule — React compares this render's deps array against the previous render's:</p>
+
+<table>
+  <tr><th>Form</th><th>When it runs</th><th>Why</th></tr>
+  <tr><td><code>useEffect(fn)</code></td><td>After every render</td><td>No array → nothing to compare → can never skip</td></tr>
+  <tr><td><code>useEffect(fn, [])</code></td><td>Once, after mount</td><td>Empty array always compares equal</td></tr>
+  <tr><td><code>useEffect(fn, [a, b])</code></td><td>When <code>a</code> or <code>b</code> changed</td><td>Shallow comparison of each slot</td></tr>
+</table>
+
+<p>"No array" isn't a special mode. It's the <em>absence</em> of a comparison.</p>
+
+<h2>Stale closures — the real lesson of Milestone 1</h2>
+
+<p>The map is created inside a <code>[]</code> effect so it's built once. But the click handler
+registered in there calls a prop:</p>
+
+<pre><code>useEffect(() =&gt; {
+    const map = new maplibregl.Map({ ... });
+
+    map.on('click', 'truck-pins', (evt) =&gt; {
+        onSelectTruck(evt.features[0].properties.truckId);  // ← captured at mount
+    });
+}, []);                                                     // ← says "depends on nothing"</code></pre>
+
+<p>The handler closes over the <code>onSelectTruck</code> from the <strong>first render</strong> and holds
+it forever. ESLint catches this:</p>
+
+<pre><code>warning  React Hook useEffect has a missing dependency: 'onSelectTruck'
+         react-hooks/exhaustive-deps</code></pre>
+
+<div class="note">
+<p>This project "worked" anyway — because <code>setSelectedTruckId</code> from <code>useState</code> is
+stable across renders. The moment the parent passes an inline arrow instead, clicks
+start calling a dead closure. <strong>Code that works by accident is still broken.</strong></p>
+</div>
+
+<h3>Why not just add it to the deps?</h3>
+
+<p><code>}, [onSelectTruck])</code> would make the effect re-run whenever that prop changes —
+tearing down and rebuilding the entire map. Catastrophic for an expensive imperative
+object.</p>
+
+<h3>The fix: a ref as a mailbox</h3>
+
+<pre><code>const onSelectTruckRef = useRef(onSelectTruck);
+
+useEffect(() =&gt; {                              // no deps — every render
+    onSelectTruckRef.current = onSelectTruck;
+});
+
+useEffect(() =&gt; {
+    // ...
+    map.on('click', 'truck-pins', (evt) =&gt; {
+        onSelectTruckRef.current(truckId);      // read at CLICK time
+    });
+}, []);                                         // honest: refs are stable</code></pre>
+
+<p>Two requirements that conflict:</p>
+
+<ul>
+  <li>The map must be created <strong>once</strong> → <code>[]</code></li>
+  <li>The callback must always be the <strong>latest</strong> → should be a dep</li>
+</ul>
+
+<p>The ref resolves it. The effect captures the <strong>box</strong>, not the value. The box's
+identity never changes, so <code>[]</code> stays honest; the contents get swapped every render;
+the handler looks inside at the moment the click happens.</p>
+
+<p><strong>Plain closure:</strong> "I'll remember the function I saw at mount."<br>
+<strong>Ref:</strong> "I'll look up the current function when the click actually fires."</p>
+
+<p>This generalizes to any long-lived callback — event listeners, timers, WebSocket
+handlers, subscriptions.</p>
+
+<h3>Two mistakes made getting there</h3>
+
+<ol>
+  <li>Keeping both the old direct call and the new ref call. The stale reference still
+      exists, so the warning stays.</li>
+  <li>Putting <code>onSelectTruckRef.current = onSelectTruck</code> inside the <code>[]</code> map effect.
+      It then assigns once at mount and never updates — the same bug in a new hiding
+      place. It needs its own deps-free effect.</li>
+</ol>
+
+<h2>Refs vs state</h2>
+
+<table>
+  <tr><th></th><th>Triggers re-render?</th><th>Use for</th></tr>
+  <tr><td><code>useState</code></td><td>Yes</td><td>Anything the UI displays</td></tr>
+  <tr><td><code>useRef</code></td><td>No</td><td>Values that outlive a render but don't drive output</td></tr>
+</table>
+
+<p>This file uses refs for all three of its non-rendering concerns: the DOM container,
+the MapLibre instance, the latest callback. The map paints its own pixels — React must
+not re-render when it changes.</p>
+
+<h2>MapLibre notes</h2>
+
+<ul>
+  <li><strong>Layer-scoped events.</strong> <code>map.on('click', 'truck-pins', cb)</code> — the layer id as
+      second argument means the handler only fires over that layer's features. Omit it
+      and you get every click on the map.</li>
+  <li><strong><code>evt.features</code></strong> is the array of features under the cursor, so handle
+      <code>undefined</code> and take <code>[0]</code>.</li>
+  <li><strong>Cursor feedback needs both halves.</strong> <code>mouseenter</code> sets
+      <code>map.getCanvas().style.cursor = 'pointer'</code>, <code>mouseleave</code> resets it to <code>''</code>.
+      Resetting to <code>''</code> restores the map's own default rather than hardcoding one. Skip
+      <code>mouseleave</code> and the pointer sticks forever.</li>
+  <li><strong>Imperative updates beat re-rendering.</strong> Position updates go through
+      <code>source.setData()</code>, not React. 10&nbsp;Hz × N trucks never touches the render cycle.</li>
+</ul>
+
+<h2>Data-driven styling (MapLibre expressions)</h2>
+
+<p>The naive way to highlight a selected truck is a second layer holding just that one
+feature. Don't. Use an <strong>expression</strong> and let the GPU decide per feature:</p>
+
+<pre><code>paint: {
+    'circle-radius':       ['case', ['get', 'selected'], 9, 5],
+    'circle-color':        ['case', ['get', 'selected'], '#facc15', '#4ade80'],
+    'circle-stroke-width': ['case', ['get', 'selected'], 2, 1],
+    'circle-stroke-color': '#0b0f13',
+}</code></pre>
+
+<p><code>['case', condition, ifTrue, ifFalse]</code> — <code>['get', 'selected']</code> reads a property off
+each feature. One layer, one draw call, scales to thousands of features.</p>
+
+<p>Which means the selection has to <em>be</em> on the data. In the data effect:</p>
+
+<pre><code>properties: {
+    truckId: position.truckId,
+    status: position.status,
+    speed: position.speed,
+    selected: position.truckId === selectedTruckId,
+}
+// ...
+}, [positions, selectedTruckId]);   // ← both, or the flag never reaches the map</code></pre>
+
+<div class="note">
+<p>Easy miss: adding <code>selected</code> to <code>properties</code> but forgetting <code>selectedTruckId</code> in
+the deps array. The effect then only re-runs on new positions — so at 10&nbsp;Hz it
+<em>appears</em> to work, within 100&nbsp;ms. Pause the stream and it's broken. Same class of
+accidental-correctness as the stale closure.</p>
+</div>
+
+<h3>Deselect: the catch-all click</h3>
+
+<pre><code>map.on('click', (evt) =&gt; {
+    const hits = map.queryRenderedFeatures(evt.point, { layers: ['truck-pins'] });
+    if (hits.length === 0) onSelectTruckRef.current(null);
+});</code></pre>
+
+<p>No layer id, so it fires on <em>every</em> click — including ones that hit a pin.
+<code>queryRenderedFeatures</code> asks what was actually under that point, so the selection only
+clears on genuine empty space.</p>
+
+<h2>Open items</h2>
+
+<ul>
+  <li><strong><code>feature.properties</code> is <code>any</code>.</strong> MapLibre types it
+      <code>{ [name: string]: any }</code>, so <code>.truckId</code>, <code>.truckID</code>, and <code>.bananas</code> all
+      compile. Needs a real guard at the boundary.</li>
+  <li><strong>The map-load race.</strong> The data effect calls <code>getSource('trucks')</code>, but the
+      source is only created inside <code>map.on('load')</code>. Early batches hit
+      <code>if (!source) return</code> and are dropped. Self-healing at 10&nbsp;Hz, fatal with a slow
+      feed.</li>
+  <li><strong>The buffer never forgets.</strong> <code>bufferRef</code> only ever <code>.set()</code>s. A truck that
+      stops reporting stays on the map at full brightness forever, indistinguishable
+      from a live one. Every reading carries <code>ts</code> — staleness is derived from it.</li>
+  <li><strong>No connection state.</strong> <code>onmessage</code> is wired; <code>onerror</code> and <code>onclose</code> aren't.
+      If the server dies the map freezes and the operator can't tell.</li>
+  <li><strong><code>seq</code> is sent and ignored.</strong> Gap detection is nearly free.</li>
+  <li><strong>Server has no backpressure.</strong> The broadcast loop sends to every client
+      unconditionally; one slow client buffers unboundedly.</li>
+</ul>
+
+<h2>Interview talking points</h2>
+
+<p class="q">Why is the map in a ref instead of state?</p>
+<p class="a">It renders to its own canvas. Putting it in state would trigger React
+re-renders for changes React can't act on. Refs are for values that outlive a render
+but don't drive output.</p>
+
+<p class="q">How do you handle a 10 Hz stream without destroying performance?</p>
+<p class="a">Three layers. Coalesce bursts into one <code>requestAnimationFrame</code> flush, so
+render frequency is capped by the display, not the network. Buffer into a <code>Map</code> keyed
+by truck id, so duplicates collapse instead of queueing. Push position updates to
+MapLibre imperatively via <code>setData</code>, bypassing React entirely.</p>
+
+<p class="q">Tell me about a bug your tooling caught.</p>
+<p class="a">A stale closure in the map click handler — <code>exhaustive-deps</code> flagged it.
+It worked by accident because the <code>useState</code> setter is referentially stable, but it
+would have broken the moment the parent passed an inline callback. Fixed with a ref
+holding the latest handler.</p>
+
+<p class="q">Why trucks and not drones?</p>
+<p class="a">Same engineering problem — high-frequency positional telemetry on a map —
+without reasoning about sensitive mission data on a personal machine.</p>
+
+<h2>Progress</h2>
+
+<p><strong>Day 1 — Milestone 1: map selection.</strong> Complete.</p>
+
+<table>
+  <tr><th>Step</th><th>What</th><th>Concept</th></tr>
+  <tr><td>1</td><td>Layer-scoped click handler, log the truck id</td><td>MapLibre feature events</td></tr>
+  <tr><td>2</td><td><code>selectedTruckId</code> in <code>App</code>, <code>onSelectTruck</code> prop down</td><td>Lifting state, <code>=&gt; void</code> callbacks</td></tr>
+  <tr><td>3</td><td>Ref holding the latest callback</td><td>Stale closures, deps arrays</td></tr>
+  <tr><td>4</td><td>Catch-all click deselects</td><td><code>queryRenderedFeatures</code></td></tr>
+  <tr><td>5</td><td><code>['case', ...]</code> paint expressions</td><td>Data-driven styling</td></tr>
+</table>
+
+<p>Also added: cursor feedback on hover (<code>mouseenter</code> / <code>mouseleave</code>).</p>
+
+<p><strong>Next — Day 2:</strong> the accessible fleet list and Escape-to-deselect, then the
+connection state machine.</p>
+
+<h2>Sources</h2>
+
+<p>All verified reachable on 2026-12-03.</p>
+
+<ul>
+  <li><a href="https://react.dev/reference/react/useEffect">react.dev — <code>useEffect</code></a>
+      — dependency array semantics; see "Passing an empty array" vs omitting it. React
+      compares with <code>Object.is()</code>.</li>
+  <li><a href="https://react.dev/reference/react/useRef">react.dev — <code>useRef</code></a>
+      — mutable value that persists across renders without triggering one. Note the rule
+      against reading or writing refs <em>during</em> render.</li>
+  <li><a href="https://react.dev/reference/react/useSyncExternalStore">react.dev — <code>useSyncExternalStore</code></a>
+      — Milestone 4. <code>subscribe</code> + <code>getSnapshot</code>.</li>
+  <li><a href="https://www.typescriptlang.org/docs/handbook/2/functions.html">TypeScript Handbook — More on Functions</a>
+      — see "Return type <code>void</code>" under Assignability of Functions for the
+      contextual-vs-literal distinction.</li>
+  <li><a href="https://maplibre.org/maplibre-style-spec/expressions/">MapLibre Style Spec — Expressions</a>
+      — <code>case</code> and <code>get</code> are under the Decision and Lookup categories.</li>
+  <li><a href="https://maplibre.org/maplibre-gl-js/docs/API/classes/Map/">MapLibre GL JS — <code>Map</code> class</a>
+      — <code>on()</code> overloads (including the layer-scoped form) and
+      <code>queryRenderedFeatures()</code>.</li>
+</ul>
+
+<footer>
+Living document — grows as the project does. Last updated end of Day 1.
+</footer>
+
+</body>
+</html>
