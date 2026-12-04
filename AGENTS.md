@@ -21,6 +21,9 @@ chosen to keep the domain non-sensitive. Keep truck naming in the code.
 - **Explain in one line when possible.** He asks good "why" questions — answer them
   tight, don't lecture.
 - Never dump background he didn't ask for. He will ask.
+- **Never run git.** No commit, no branch, no merge, no push — not even when he says
+  "let's commit." Hand him the exact commands to run and let him type them. Git is part
+  of the work he is here to do. The only exception is an explicit "you do it."
 
 ## Keeping him on track
 
