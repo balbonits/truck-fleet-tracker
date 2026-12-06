@@ -90,6 +90,18 @@ UX), non-sensitive subject matter.</p>
   <tr><td>Reduce operator cognitive burden</td><td>Selection, status clarity, connection health</td></tr>
 </table>
 
+<h2>The interview</h2>
+
+<ul>
+  <li><strong>Monday, December 14, 2026, 12:30&ndash;1:30pm PT.</strong> Zoom, one engineer.</li>
+  <li><strong>Live coding in HackerRank's browser editor.</strong> No IDE, no lint, no
+      compiler you control. They watch you type.</li>
+  <li><strong>No AI allowed</strong> during the interview.</li>
+  <li>Candidates report: React prompts; a search bar + table; a month/year form; a
+      component in plain JavaScript first, then ported to React; prompts left vague on
+      purpose to see if you ask questions.</li>
+</ul>
+
 <h2>Architecture</h2>
 
 <pre><code>server/index.ts        WebSocket server + telemetry simulator (Node, ws)
@@ -361,6 +373,117 @@ facts:</p>
 
 <p><strong>Decision made here:</strong> switched to <code>useEffect</code>.</p>
 
+<h2>Day 2: the fleet list</h2>
+
+<h3>Keys: use the id, not the index</h3>
+<pre><code>{sorted.map((entry) =&gt; &lt;li key={entry.truckId}&gt;...&lt;/li&gt;)}</code></pre>
+<p>React uses the <code>key</code> to tell rows apart between renders. When the order
+changes (sorting!), index keys point at the wrong rows. The truck id stays with its truck.</p>
+
+<h3>An empty array is truthy</h3>
+<pre><code>positions ? list : 'No fleet found.'          // ❌ [] is truthy, message never shows
+positions.length !== 0 ? list : 'No fleet found.'  // ✅</code></pre>
+
+<h3>Sorting: copy first, then sort</h3>
+<pre><code>const sorted = positions.toSorted((a, b) =&gt; {
+    const result = (a[sortBy] ?? '').localeCompare(b[sortBy] ?? '');
+    return direction === 'asc' ? result : -result;
+});</code></pre>
+<ul>
+  <li><code>.sort()</code> changes the original array. Props and state must not be changed
+      directly. <code>toSorted()</code> returns a new array. Older way: <code>[...arr].sort()</code>.</li>
+  <li><code>localeCompare</code> returns negative / zero / positive, exactly what a sort
+      function needs.</li>
+  <li><code>?? ''</code> is only needed for <em>optional</em> fields (<code>tripId</code>,
+      <code>routeId</code>). A required <code>string</code> never needs it.</li>
+  <li><code>-result</code> flips the order for descending.</li>
+</ul>
+
+<h3>Sharing a props type</h3>
+<p>Don't export <code>FleetMapProps</code> and reuse it in the list. That ties the list to
+the map. Pull the shared part out under a neutral name:</p>
+<pre><code>export type FleetSelectionProps = {
+    positions: TruckPosition[];
+    selectedTruckId: string | null;
+    onSelectTruck: (id: string | null) =&gt; void;
+};
+type FleetMapProps = FleetSelectionProps &amp; { mapStyle?: string };</code></pre>
+
+<h3>Don't copy the map's ref trick into normal components</h3>
+<p>The map needed a ref for its callback because MapLibre's click handler is attached once.
+A React <code>&lt;button onClick={...}&gt;</code> gets the current function on every render.
+No stale closure, no ref needed.</p>
+
+<h3>React's <code>KeyboardEvent</code> is not the browser's</h3>
+<ul>
+  <li><code>import type { KeyboardEvent } from 'react'</code> is for JSX handlers like
+      <code>onKeyDown</code>.</li>
+  <li><code>window.addEventListener('keydown', ...)</code> gives the <strong>browser's</strong>
+      <code>KeyboardEvent</code>. It's global. Don't import anything.</li>
+  <li>Mixing them up gives a long, confusing <code>tsc</code> overload error.</li>
+  <li>React's event has the browser one inside it: <code>e.nativeEvent</code>.</li>
+</ul>
+
+<h3>Escape to deselect</h3>
+<pre><code>useEffect(() =&gt; {
+    const keyDownHandler = (evt: KeyboardEvent) =&gt; {
+        if (evt.key === 'Escape') setSelectedTruckId(null);
+    };
+    window.addEventListener('keydown', keyDownHandler);
+    return () =&gt; window.removeEventListener('keydown', keyDownHandler);
+}, []);</code></pre>
+<ul>
+  <li>Always remove the listener in the cleanup. Otherwise every mount adds another one.</li>
+  <li><code>[]</code> is fine with no ref: a <code>useState</code> setter never changes.</li>
+  <li>A <code>switch</code> case without <code>break</code> falls into the next case. For one key,
+      an <code>if</code> is simpler.</li>
+</ul>
+
+<h3>Flexbox layout</h3>
+<pre><code>.app        { display: flex; flex-direction: column; height: 100vh; }
+.fleet-map  { flex: 1; min-height: 0; }
+.fleet-list { flex: 1; min-height: 0; overflow-y: auto; }</code></pre>
+<ul>
+  <li><code>display: flex</code>: children go in a line. <code>flex-direction: column</code>: top to bottom.</li>
+  <li><code>flex: 1</code>: share the space equally. <code>flex: 2</code> takes twice as much.</li>
+  <li><code>min-height: 0</code>: lets a child shrink below its content, so the list scrolls
+      instead of overflowing.</li>
+  <li>For one row with content at both ends: <code>display: flex; justify-content: space-between;
+      align-items: center;</code></li>
+</ul>
+
+<h3>Showing selection accessibly</h3>
+<ul>
+  <li>Change more than color: the selected row is also bold with a brighter background.</li>
+  <li><code>aria-current={isSelected}</code> tells screen readers which row is selected.</li>
+</ul>
+
+<h2>Drill 1: fleet list from a blank file</h2>
+
+<p>StackBlitz, no AI, no autocomplete. <strong>Result: 7 of 7.</strong></p>
+<ul>
+  <li>First version: <strong>24 min</strong>, 4 of 7 working.</li>
+  <li>Done: <strong>39 min</strong> total, including waiting on reviews between versions.</li>
+</ul>
+
+<h3>Mistakes and what they teach</h3>
+<ol>
+  <li><strong>Component defined inside another component.</strong> Every time the parent
+      re-renders, React sees a brand-new component and rebuilds it, so its state is lost.
+      Select a truck, click the sort button: selection gone. <strong>Always define components
+      at the top level of the file.</strong></li>
+  <li><strong>Each row kept its own selection.</strong> Several trucks could be selected, and
+      Escape couldn't reach them. Keep one <code>selectedId</code> in the parent.</li>
+  <li><strong>Toggle logic:</strong> clicking the selected row should send <code>null</code>.
+      <code>onSelect(selectedId === id ? null : id)</code></li>
+  <li><strong>Typos break silently with no compiler running</strong> (<code>selecteck=</code>).
+      The editor's red underline is the only warning. Watch for it.</li>
+  <li><strong>Copied the ref + empty <code>useEffect</code> again.</strong> Same habit as in the
+      project. Rows don't need it.</li>
+  <li><strong>Skipped writing clarifying questions.</strong> Candidates report the prompts are
+      vague on purpose. Ask first.</li>
+</ol>
+
 <h2>Open items</h2>
 
 <ul>
@@ -419,14 +542,38 @@ without reasoning about sensitive mission data on a personal machine.</p>
 
 <p>Also added: cursor feedback on hover (<code>mouseenter</code> / <code>mouseleave</code>).</p>
 
-<p><strong>Next — Day 2:</strong> the accessible fleet list and Escape-to-deselect, then the
-connection state machine.</p>
+<p><strong>Day 2 — Sat 12/5: fleet list.</strong> Complete.</p>
+
+<table>
+  <tr><th>Step</th><th>What</th><th>Concept</th></tr>
+  <tr><td>1</td><td><code>FleetList</code> + shared <code>FleetSelectionProps</code></td><td>Props types, keys</td></tr>
+  <tr><td>2</td><td>Sort by field, asc/desc</td><td><code>toSorted</code>, <code>localeCompare</code></td></tr>
+  <tr><td>3</td><td>Selected row styling, <code>aria-current</code></td><td>Accessible selection</td></tr>
+  <tr><td>4</td><td>Flexbox layout: map on top, list below</td><td>Flexbox</td></tr>
+  <tr><td>5</td><td>Escape to deselect</td><td>Window listeners, cleanup, browser vs React events</td></tr>
+  <tr><td>Drill</td><td>Fleet list from blank, StackBlitz</td><td>7/7 in 39 min</td></tr>
+</table>
+
+<p><strong>Next — Sun 12/6:</strong> a 20-minute DS/A warm-up (Maps &amp; Sets), then two
+30-minute drills: a debounced search box, and loading data with loading / error / empty
+states.</p>
 
 <h2>Sources</h2>
 
-<p>All verified reachable on 2026-12-03.</p>
+<p>All verified reachable when added (2026-12-03 and 2026-12-05).</p>
 
 <ul>
+  <li><a href="https://react.dev/learn/rendering-lists">react.dev — Rendering Lists</a>
+      — keys; "Index as a key often leads to subtle and confusing bugs."</li>
+  <li><a href="https://react.dev/learn/your-first-component">react.dev — Your First Component</a>
+      — the pitfall: "you must never nest their definitions."</li>
+  <li><a href="https://react.dev/reference/react-dom/components/common">react.dev — Common components</a>
+      — see "React event object" and <code>nativeEvent</code>.</li>
+  <li><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/toSorted">MDN — <code>Array.prototype.toSorted()</code></a></li>
+  <li><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/String/localeCompare">MDN — <code>String.prototype.localeCompare()</code></a></li>
+  <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/KeyboardEvent/key">MDN — <code>KeyboardEvent.key</code></a></li>
+  <li><a href="https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_flexible_box_layout/Basic_concepts_of_flexbox">MDN — Basic concepts of flexbox</a></li>
+  <li><a href="https://developer.mozilla.org/en-US/docs/Web/Accessibility/ARIA/Reference/Attributes/aria-current">MDN — <code>aria-current</code></a></li>
   <li><a href="https://react.dev/reference/react/useEffect">react.dev — <code>useEffect</code></a>
       — dependency array semantics; see "Passing an empty array" vs omitting it. React
       compares with <code>Object.is()</code>.</li>
@@ -449,7 +596,7 @@ connection state machine.</p>
 </ul>
 
 <footer>
-Living document — grows as the project does. Last updated end of Day 1.
+Living document — grows as the project does. Last updated end of Day 2 (Sat 12/5).
 </footer>
 
 </body>

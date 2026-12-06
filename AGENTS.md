@@ -68,15 +68,18 @@ Project work keeps the concepts concrete; the timed drills are what the screen a
 tests. Drills are cold, narrated out loud, no AI, no autocomplete, and run in a browser
 editor (StackBlitz / HackerRank sandbox) rather than VS Code.
 
-| Day | Project | Timed drill |
-| --- | --- | --- |
-| Sat 12/5 | Fleet list + Escape-to-deselect | Same, timed 45 min cold, then review |
-| Sun 12/6 | -- | 2 x 30 min: debounced typeahead; fetch w/ loading/error/empty |
-| Mon 12/7 | `setFeatureState`, symbol layers + heading | 30 min: sortable/filterable table |
-| Tue 12/8 | Connection state machine (`useReducer`) | 30 min: polling component, cleanup; 30 min: **vanilla JS** component from a blank file (DOM APIs, no React), then port it to React |
-| Wed 12/9 | `useSyncExternalStore` -> Context -> Zustand | 30 min: custom hook from scratch |
-| Thu 12/10 | -- | **Full 60 min mock**, cold, narrated + debrief |
-| Fri 12/11 | Final guide pass | Second mock + JS fundamentals rapid-fire |
+| Day | DS/A warm-up (20 min) | Project | Timed drill |
+| --- | --- | --- | --- |
+| Sat 12/5 | -- | Fleet list + Escape-to-deselect | Same, timed 45 min cold, then review |
+| Sun 12/6 | Maps & Sets: counting, duplicates, fast lookup | -- | 2 x 30 min: debounced typeahead; fetch w/ loading/error/empty |
+| Mon 12/7 | Arrays: group, sort, find pairs | `setFeatureState`, symbol layers + heading | 30 min: sortable/filterable table |
+| Tue 12/8 | Flatten nested arrays / objects | Connection state machine (`useReducer`) | 30 min: polling component, cleanup; 30 min: **vanilla JS** component from a blank file (DOM APIs, no React), then port it to React |
+| Wed 12/9 | Trees: walk nested data (DFS / BFS) | `useSyncExternalStore` -> Context -> Zustand | 30 min: custom hook from scratch |
+| Thu 12/10 | Mixed problem + say the Big-O out loud | -- | **Full 60 min mock**, cold, narrated + debrief |
+| Fri 12/11 | Mixed problem, timed | Final guide pass | Second mock + JS fundamentals rapid-fire |
+
+DS/A warm-ups are frontend-flavored (the kind that show up in UI work), done in a plain
+browser editor, and always end with stating the time and space cost in plain words.
 
 ## Roadmap (concept coverage, folded into the days above)
 
@@ -91,6 +94,19 @@ editor (StackBlitz / HackerRank sandbox) rather than VS Code.
    the hand-rolled store is what Zustand is built on, so doing it first is the lesson.
 5. **Tests + error boundary** -- vitest on pure functions, guards, hooks
 6. **Security + README** -- WS auth, origin checks, backpressure
+
+## Status
+
+- **Day 1 (12/3): done.** Map selection — layer click handler, lifted state, ref fix
+  for the stale closure, catch-all deselect, `['case', ...]` paint expressions.
+- **Day 2 (Sat 12/5): done.** Fleet list with sorting, shared `FleetSelectionProps`,
+  flexbox layout, Escape to deselect. Drill 1 (fleet list from blank): 7/7 in 39 min.
+- **Next:** Sun 12/6 — 20-min DS/A warm-up (Maps & Sets), then two 30-min drills:
+  debounced search box; fetch with loading / error / empty states.
+
+When a step or day completes, update this section and append to
+`docs/REVIEW_GUIDE.html` — including verified source links (fetch them, don't recall
+them).
 
 ## Parking Lot
 
