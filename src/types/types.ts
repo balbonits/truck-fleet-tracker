@@ -103,3 +103,9 @@ export type TelemetryMessage = {
     ts: number;
     positions: TruckPosition[];
 };
+
+export type FleetSelectionProps = {
+    positions: TruckPosition[];
+    selectedTruckId: string | null;
+    onSelectTruck: (id: string | null) => void;
+};

@@ -24,6 +24,7 @@ chosen to keep the domain non-sensitive. Keep truck naming in the code.
 - **Never run git.** No commit, no branch, no merge, no push — not even when he says
   "let's commit." Hand him the exact commands to run and let him type them. Git is part
   of the work he is here to do. The only exception is an explicit "you do it."
+- **No branches.** He commits straight to `main`. Don't suggest branching or PRs.
 
 ## Keeping him on track
 
@@ -48,29 +49,48 @@ covered — explanations, his actual mistakes, open bugs, and interview Q&A. It'
 because he finds it more readable than Markdown; keep it self-contained (inline CSS,
 light + dark).
 
-## Roadmap
+## The interview
 
-1. **Selection + accessible fleet list** — lifted state, stale closures, typing
+**Monday, December 14, 2026, 12:30-1:30pm PT.** Zoom (zoomgov) with Kevin Montambault.
+A `hr.gs` HackerRank link in a 1-hour block with a named interviewer means **CodePair**:
+a shared live editor they watch him type in. Not an async auto-graded test.
+
+Implications that drive everything below:
+
+- No `tsc`, no ESLint, no IDE. Correctness has to come from his head.
+- He must narrate while coding. They score reasoning, not just the diff.
+- Anduril forbids AI assistance during the interview. Prep only.
+- **Review stops Friday 12/11.** 12/12-13 are rest days. Don't schedule work into them.
+
+## Plan (Sat 12/5 - Fri 12/11)
+
+Project work keeps the concepts concrete; the timed drills are what the screen actually
+tests. Drills are cold, narrated out loud, no AI, no autocomplete, and run in a browser
+editor (StackBlitz / HackerRank sandbox) rather than VS Code.
+
+| Day | Project | Timed drill |
+| --- | --- | --- |
+| Sat 12/5 | Fleet list + Escape-to-deselect | Same, timed 45 min cold, then review |
+| Sun 12/6 | -- | 2 x 30 min: debounced typeahead; fetch w/ loading/error/empty |
+| Mon 12/7 | `setFeatureState`, symbol layers + heading | 30 min: sortable/filterable table |
+| Tue 12/8 | Connection state machine (`useReducer`) | 30 min: polling component, cleanup; 30 min: **vanilla JS** component from a blank file (DOM APIs, no React), then port it to React |
+| Wed 12/9 | `useSyncExternalStore` -> Context -> Zustand | 30 min: custom hook from scratch |
+| Thu 12/10 | -- | **Full 60 min mock**, cold, narrated + debrief |
+| Fri 12/11 | Final guide pass | Second mock + JS fundamentals rapid-fire |
+
+## Roadmap (concept coverage, folded into the days above)
+
+1. **Selection + accessible fleet list** -- lifted state, stale closures, typing
    third-party boundaries, keyboard a11y
-2. **Connection state machine** — `useReducer`, discriminated unions, reconnect with
+2. **Connection state machine** -- `useReducer`, discriminated unions, reconnect with
    backoff, stale eviction, `seq` gap detection
-3. **Perf pass to ~1,000 trucks** — symbol layers, `memo`, virtualization, Profiler
-4. **State management** — `useSyncExternalStore` by hand to decouple the 10 Hz feed
+3. **Map depth** -- `setFeatureState` vs re-uploading GeoJSON, symbol layers with
+   bearing, clustering, scale to ~1,000, Profiler
+4. **State management** -- `useSyncExternalStore` by hand to decouple the 10 Hz feed
    from React's render cycle, then Context API, then swap in Zustand. In that order:
    the hand-rolled store is what Zustand is built on, so doing it first is the lesson.
-5. **Tests + error boundary** — vitest on pure functions, guards, hooks
-6. **Security + README + rehearsal** — WS auth, origin checks, backpressure
-
-## Status
-
-- **Day 1: done.** Map selection working — layer click handler, lifted state, ref fix
-  for the stale closure, catch-all deselect, `['case', ...]` paint expressions.
-- **Milestone:** 1 — Selection + accessible fleet list
-- **Next:** accessible fleet list + Escape-to-deselect (Day 2)
-
-When a step or day completes, update this section and append to
-`docs/REVIEW_GUIDE.html` — including verified source links (fetch them, don't recall
-them).
+5. **Tests + error boundary** -- vitest on pure functions, guards, hooks
+6. **Security + README** -- WS auth, origin checks, backpressure
 
 ## Parking Lot
 

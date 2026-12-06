@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import * as maplibregl from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import 'maplibre-gl/dist/maplibre-gl.css';
-import type { TruckPosition } from '../../types';
+import type { FleetSelectionProps } from '../../types';
 
 maplibregl.setWorkerUrl(workerUrl);
 
@@ -10,11 +10,7 @@ const MAP_STYLE = 'https://tiles.openfreemap.org/styles/dark';
 // lower 48 states: [west, south], [east, north]
 const US_BOUNDS: [[number, number], [number, number]] = [[-125, 24], [-66, 50]];
 
-type FleetMapProps = { 
-    positions: TruckPosition[];
-    onSelectTruck: (id: string | null) => void;
-    selectedTruckId: string | null;
-};
+type FleetMapProps = FleetSelectionProps & { mapStyle?: string };
 
 export const FleetMap = ({ positions, onSelectTruck, selectedTruckId }: FleetMapProps) => {
     const containerRef = useRef<HTMLDivElement>(null);

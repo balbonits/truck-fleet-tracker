@@ -326,6 +326,41 @@ accidental-correctness as the stale closure.</p>
 <code>queryRenderedFeatures</code> asks what was actually under that point, so the selection only
 clears on genuine empty space.</p>
 
+<h2><code>useEffect</code> vs <code>useLayoutEffect</code></h2>
+
+<p>Came up while adding the Escape-to-deselect key listener. Both work for that. The
+facts:</p>
+
+<h3>Order of events</h3>
+<ul>
+  <li><code>useEffect</code>: React updates the page &rarr; browser shows it &rarr; your code runs.</li>
+  <li><code>useLayoutEffect</code>: React updates the page &rarr; your code runs &rarr; browser shows it.</li>
+</ul>
+
+<h3>The delay</h3>
+<ul>
+  <li>With <code>useLayoutEffect</code>, the browser can't show the update until your code finishes.</li>
+  <li>The delay equals how long your code takes. For the key listener, that's one
+      <code>addEventListener</code> call.</li>
+  <li>With <code>[]</code>, it runs once, when the component first appears. Not on every update.</li>
+</ul>
+
+<h3>The gap</h3>
+<ul>
+  <li>With <code>useEffect</code>, there's a short moment after the page shows where the
+      listener isn't attached yet. A key press in that moment would be missed.</li>
+  <li>With <code>useLayoutEffect</code>, there's no gap. The listener is attached before the
+      page shows.</li>
+</ul>
+
+<h3>What React's docs say</h3>
+<ul>
+  <li><code>useLayoutEffect</code> "can hurt performance." They recommend <code>useEffect</code>
+      when possible.</li>
+</ul>
+
+<p><strong>Decision made here:</strong> switched to <code>useEffect</code>.</p>
+
 <h2>Open items</h2>
 
 <ul>
@@ -398,6 +433,9 @@ connection state machine.</p>
   <li><a href="https://react.dev/reference/react/useRef">react.dev — <code>useRef</code></a>
       — mutable value that persists across renders without triggering one. Note the rule
       against reading or writing refs <em>during</em> render.</li>
+  <li><a href="https://react.dev/reference/react/useLayoutEffect">react.dev — <code>useLayoutEffect</code></a>
+      — runs before the browser repaints; the page's pitfall note says it "can hurt
+      performance" and to prefer <code>useEffect</code>.</li>
   <li><a href="https://react.dev/reference/react/useSyncExternalStore">react.dev — <code>useSyncExternalStore</code></a>
       — Milestone 4. <code>subscribe</code> + <code>getSnapshot</code>.</li>
   <li><a href="https://www.typescriptlang.org/docs/handbook/2/functions.html">TypeScript Handbook — More on Functions</a>
