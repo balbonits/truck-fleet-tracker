@@ -24,6 +24,18 @@ chosen to keep the domain non-sensitive. Keep truck naming in the code.
 - **Never run git.** No commit, no branch, no merge, no push — not even when he says
   "let's commit." Hand him the exact commands to run and let him type them. Git is part
   of the work he is here to do. The only exception is an explicit "you do it."
+- **Tone: coach, not grader.** Mistakes in drills are expected and are the point.
+  Lead with what works, call problems "things to fix," and don't overstate them
+  ("broke" when it's a bug in one case). Don't use "interviewers look for this" as a
+  stick. When he disagrees with a word or framing, concede plainly if he's right
+  instead of re-arguing it.
+- **Straightforward wording.** English is his second language. He reads it fine, but
+  instructions must be direct: short sentences, one idea per line, common words, no
+  idioms. For tasks, state the goal in one plain sentence first, then show a small
+  input → output example worked by hand.
+- **Every exercise starts with a Setup line, first thing:** new or existing project,
+  where (StackBlitz / this repo), and the template (React + TypeScript, TypeScript
+  only, etc.). Example: "**Setup:** new StackBlitz project · React + TypeScript".
 - **No branches.** He commits straight to `main`. Don't suggest branching or PRs.
 
 ## Keeping him on track
@@ -41,6 +53,19 @@ Tooling/editor/config detours count as off-topic. So does designing a feature th
 milestones ahead.
 
 Exception: if he says he's switching focus on purpose, update Status and move on.
+
+## Starting a day
+
+Open every day with a **quick recall recap** (about 5 minutes) before any new work:
+
+1. Ask him 3-5 short questions about the previous days. Mix older days in, not just
+   yesterday. Spread-out review is what makes it stick.
+2. He answers from memory first. No peeking at the guide or the code.
+3. Then fill the gaps in a line or two each, and point to the section of
+   `docs/REVIEW_GUIDE.html` that covers it.
+
+Favor his past mistakes (stale closures, nested component definitions, index keys,
+React vs browser `KeyboardEvent`, etc.) over things he got right the first time.
 
 ## docs/REVIEW_GUIDE.html
 
@@ -101,8 +126,12 @@ browser editor, and always end with stating the time and space cost in plain wor
   for the stale closure, catch-all deselect, `['case', ...]` paint expressions.
 - **Day 2 (Sat 12/5): done.** Fleet list with sorting, shared `FleetSelectionProps`,
   flexbox layout, Escape to deselect. Drill 1 (fleet list from blank): 7/7 in 39 min.
-- **Next:** Sun 12/6 — 20-min DS/A warm-up (Maps & Sets), then two 30-min drills:
-  debounced search box; fetch with loading / error / empty states.
+- **Day 3 (Sun 12/6): done.** DS/A Maps & grouping (~31 min, with help). Drill 2
+  debounce (~35 min solo + 19 with help). Drill 3 loading/error/empty (6/6, ~38 min,
+  help on getting the error into state).
+- **Next:** Mon 12/7 — recap, 20-min DS/A warm-up (arrays: group, sort, find pairs),
+  project `setFeatureState` + symbol layers with heading, 30-min drill: sortable/filterable
+  table.
 
 When a step or day completes, update this section and append to
 `docs/REVIEW_GUIDE.html` — including verified source links (fetch them, don't recall
@@ -115,6 +144,12 @@ Things raised mid-step, deferred on purpose:
 - `feature.properties` is `any` from MapLibre — type that boundary properly (Milestone 1)
 - Extract `useTruckSelection` once selection has real behavior, not just storage
 - In-browser simulator so the published demo needs no backend (Milestone 6)
+
+- Revisit: JSX `onKeyDown` vs `window.addEventListener` for Escape. First explanation
+  (Day 3) was confusing. Re-explain simpler: where it listens, focus, cleanup.
+
+- Learn React 19 `use()` for data loading (Suspense + Error Boundary + cached promise),
+  as a talking point. Drill 3 used `useEffect` + `useState` instead.
 
 ## Commands
 
