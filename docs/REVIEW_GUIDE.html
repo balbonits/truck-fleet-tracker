@@ -484,6 +484,210 @@ No stale closure, no ref needed.</p>
       vague on purpose. Ask first.</li>
 </ol>
 
+<h2>DS/A warm-up 1: Maps &amp; grouping</h2>
+
+<p><strong>Goal:</strong> get the latest message of every truck. Then count how many trucks
+have each status.</p>
+
+<table>
+  <tr><th>Truck</th><th>Messages (<code>ts</code>)</th><th>Keep</th></tr>
+  <tr><td>truck-001</td><td>1001, 1003</td><td>1003</td></tr>
+  <tr><td>truck-002</td><td>1000, 1005</td><td>1005</td></tr>
+  <tr><td>truck-003</td><td>1002</td><td>1002</td></tr>
+</table>
+
+<p><strong>Result:</strong> done, with help. About 31 minutes (target 20). Needed help with
+<code>reduce</code>, TS errors, and reading the task.</p>
+
+<h3>Lesson 1: read "per" carefully</h3>
+<p>First version found the single newest message <em>overall</em> (1 result). The task wanted
+the newest message <em>of every truck</em> (3 results). Before coding, say the expected output
+out loud: "3 trucks &rarr; 3 answers."</p>
+
+<h3>Lesson 2: grouping with a <code>Map</code></h3>
+<pre><code>const groupByTruck = (pings: Truck[]) =&gt; {
+  const groups = new Map&lt;string, Truck[]&gt;();
+
+  pings.forEach((ping) =&gt; {
+    const { truckId } = ping;
+    const list = groups.get(truckId) ?? [];   // this truck's pile, or a new empty one
+    list.push(ping);                          // add the message
+    groups.set(truckId, list);                // put the pile back
+  });
+
+  return groups;
+};</code></pre>
+<p>A <code>Map</code> is a lookup table: give it a key, get back a value. Grouping = one pile per
+key.</p>
+
+<h3>Lesson 3: reuse your own helper per group</h3>
+<pre><code>for (const group of groupByTruck(pings).values()) {
+  const latest = getTruckByDirection(group, (p) =&gt; p.ts, 'up');
+  if (latest) result.push(latest);   // helper can return undefined for an empty list
+}</code></pre>
+<p>Your generic "find the best one" helper was fine. It just needed to run once per pile
+instead of once over everything.</p>
+
+<h3>Lesson 4: counting</h3>
+<pre><code>const counts: Record&lt;string, number&gt; = {};
+for (const ping of pings) {
+  counts[ping.status] = (counts[ping.status] ?? 0) + 1;   // start at 0 the first time
+}</code></pre>
+<p><code>Record&lt;string, number&gt;</code> = an object with text keys and number values.</p>
+
+<h3><code>reduce</code> in one line</h3>
+<p>With no starting value, <code>reduce</code> uses the first item as the starting "best", then
+compares each next item against it.</p>
+
+<h3><code>for-of</code> vs <code>forEach</code></h3>
+<table>
+  <tr><th></th><th><code>for-of</code></th><th><code>forEach</code></th></tr>
+  <tr><td>Stop early (<code>break</code> / <code>return</code>)</td><td>Yes</td><td>No</td></tr>
+  <tr><td>Waits for <code>await</code></td><td>Yes</td><td>No</td></tr>
+  <tr><td>Loop over <code>map.values()</code></td><td>Yes</td><td>Not traditionally</td></tr>
+  <tr><td>Index built in</td><td>Use <code>.entries()</code></td><td>Yes: <code>(item, i)</code></td></tr>
+</table>
+<p>On a plain array where you just do something to every item, either works. It's style.</p>
+
+<h3>How the work grows (Big-O, in plain words)</h3>
+<ul>
+  <li>"Work" = how many steps the computer does = how long the code takes.</li>
+  <li>The question: if the list gets bigger, how much slower does the code get?</li>
+  <li>Count it as <strong>items &times; passes</strong>. Here: each message is touched about
+      2 times (grouping + helper). <code>countByStatus</code> only sees the 3 winners.</li>
+  <li>1,000 messages &rarr; about 2,000 steps. 200&times; more messages &rarr; 200&times; more
+      work. The work grows at the same speed as the list ("linear", O(n)).</li>
+  <li>Your point: the number of passes depends on the approach (1, 3, 5...). As long as it's a
+      <strong>fixed number</strong>, the work still grows at the same speed as the list.</li>
+  <li>What changes that: a pass <strong>inside</strong> a pass (for every message, loop over all
+      messages again). 1,000 messages &rarr; about 1,000,000 steps.</li>
+  <li>Memory: grouping keeps every message in a pile at once. A one-pass version that keeps
+      only the newest per truck holds just one item per truck.</li>
+</ul>
+<p><strong>Interview answer:</strong> "Each message gets looked at about twice, so if the list
+is 1,000 times bigger, the work is about 1,000 times bigger."</p>
+
+<h2>Drill 2: search box that waits (debounce)</h2>
+
+<p><strong>Goal:</strong> a search box that filters trucks, but only after you stop typing for
+300 ms.</p>
+
+<p><strong>Result:</strong> working. About 35 min solo (target 30), then about 19 min with
+help. Basic word completion in StackBlitz was on; that's fine.</p>
+
+<h3>The trick: two pieces of text</h3>
+<ul>
+  <li><code>text</code>: what's in the box <strong>right now</strong>. Changes on every key.</li>
+  <li><code>term</code>: what we <strong>search with</strong>. Changes 300 ms after typing stops.</li>
+  <li>The list isn't stored. It's worked out from the full list + <code>term</code> on every render.</li>
+</ul>
+
+<pre><code>const [text, setText] = useState('');
+const [term, setTerm] = useState('');
+
+useEffect(() =&gt; {
+  const timer = setTimeout(() =&gt; setTerm(text), 300);
+  return () =&gt; clearTimeout(timer);   // typing again cancels the old timer
+}, [text]);
+
+const isWaiting = text !== term;      // "Searching..." with no extra state
+const found = searchTrucks(TRUCKS, term);</code></pre>
+
+<h3>How the waiting works, step by step</h3>
+<ol>
+  <li>You type <code>m</code>. <code>text</code> = <code>'m'</code> right away. <code>term</code> is still <code>''</code>.</li>
+  <li>They differ &rarr; <code>isWaiting</code> &rarr; "Searching...".</li>
+  <li>Each new key: the cleanup cancels the old timer, a new one starts.</li>
+  <li>You stop. 300 ms later the last timer sets <code>term</code> = <code>text</code>.</li>
+  <li>They match &rarr; results show.</li>
+</ol>
+
+<h3>Mistakes and what they teach</h3>
+<ol>
+  <li><strong><code>setInterval</code> instead of <code>setTimeout</code>.</strong> An interval keeps
+      firing every 300 ms forever. A timeout fires once. Debounce = one wait.</li>
+  <li><strong>Storing the filtered list in state and filtering it again.</strong> The list can only
+      shrink: delete a letter and trucks don't come back. Always filter from the <strong>full</strong>
+      list.</li>
+  <li><strong>Filter that kept everything:</strong> <code>.filter(t =&gt; t.truckId.toLowerCase())</code>
+      returns non-empty text, which counts as true. It needs <code>.includes(search)</code>.</li>
+  <li><strong>Lowercase both sides.</strong> <code>includes</code> is case-sensitive, so lowercase the
+      search text too, or <code>MOV</code> finds nothing.</li>
+  <li><strong>The <code>ref</code> again.</strong> Not needed for a timer inside an effect. The
+      effect's cleanup already holds the timer.</li>
+  <li><strong>Naming:</strong> functions start lowercase (<code>searchTrucks</code>). A capital first
+      letter says "this is a component."</li>
+</ol>
+
+<p><strong>Interview answer:</strong> "I keep two values: what's typed, and what I search with.
+An effect starts a 300 ms timer whenever the typed value changes, and its cleanup cancels the
+previous timer, so only the last one finishes and copies the typed value over."</p>
+
+<h2>Drill 3: loading data (loading / error / empty)</h2>
+
+<p><strong>Goal:</strong> load trucks from a fake server, and show the right message while it
+loads, if it fails, or if it's empty.</p>
+
+<p><strong>Result:</strong> all 6 rows work. About 38 min total (target 30), with help on
+getting the error onto the screen.</p>
+
+<h3>Three pieces of state</h3>
+<ul>
+  <li><code>trucks</code>: the list. Starts as <code>[]</code>.</li>
+  <li><code>error</code>: the message, or <code>null</code> when things are fine.</li>
+  <li><code>isLoading</code>: starts as <code>true</code>, so the first render already says "Loading...".</li>
+</ul>
+
+<pre><code>const loadTrucks = async () =&gt; {
+  setError(null);
+  setIsLoading(true);          // needed for Try again, not just the first load
+  try {
+    setTrucks(await fakeFetchTrucks());
+  } catch (e) {
+    setError(e instanceof Error ? e.message : 'Something went wrong');
+  } finally {
+    setIsLoading(false);       // runs after try AND after catch
+  }
+};
+
+useEffect(() =&gt; { loadTrucks(); }, []);   // once, when the page opens</code></pre>
+
+<h3>Render order</h3>
+<p>Check in this order: loading &rarr; error (+ Try again) &rarr; empty ("No trucks.") &rarr; the list.
+An empty list is a normal result, not an error.</p>
+
+<h3>Mistakes and what they teach</h3>
+<ol>
+  <li><strong>The empty check was flipped,</strong> and an empty list was thrown as an error.
+      Empty is its own result. Save the list and check <code>length</code> when rendering.</li>
+  <li><strong>"I can't catch the error."</strong> The <code>catch</code> was working. The
+      <code>console.log(hasError)</code> right after <code>setHasError(true)</code> printed
+      <code>false</code>, because <strong>setting state doesn't change the variable in the current
+      run</strong>. The next render gets the new value. Render it to see it.</li>
+  <li><strong><code>throw</code> or <code>return</code> from <code>catch</code>:</strong> neither
+      helps. Nothing catches the throw, and nothing reads the return value. The screen only shows
+      what's in state, so save the message.</li>
+  <li><strong><code>hasError: boolean</code> &rarr; <code>error: string | null</code>.</strong>
+      One value tells you both "did it fail?" and "what to show."</li>
+  <li><strong><code>catch (e)</code>: <code>e</code> is <code>unknown</code> in TypeScript.</strong>
+      Use <code>e instanceof Error ? e.message : 'fallback'</code>.</li>
+  <li><strong><code>isLoading</code> started as <code>false</code>:</strong> a blank flash before the
+      effect runs. Start it as <code>true</code>.</li>
+  <li><strong>Removed <code>setIsLoading(true)</code> from <code>loadTrucks</code>:</strong> then
+      Try again showed "No trucks." for a second. You need both: <code>useState(true)</code> for the
+      first load, <code>setIsLoading(true)</code> for every load after.</li>
+  <li><strong><code>new Error(...)</code> vs <code>Error(...)</code>:</strong> both create an error;
+      <code>new</code> is the usual style.</li>
+</ol>
+
+<p><strong>Interview answer:</strong> "I keep three pieces of state: the data, an error message
+or null, and a loading flag that starts true. The load function clears the error, sets loading,
+awaits the request in a try, saves the message in catch, and turns loading off in finally. The
+render checks loading, then error with a retry button, then empty, then the list."</p>
+
+<p><strong>Later:</strong> React 19's <code>use()</code> can replace this with Suspense + an Error
+Boundary. Parked; see the Parking Lot in <code>AGENTS.md</code>.</p>
+
 <h2>Open items</h2>
 
 <ul>
@@ -503,6 +707,84 @@ No stale closure, no ref needed.</p>
   <li><strong>Server has no backpressure.</strong> The broadcast loop sends to every client
       unconditionally; one slow client buffers unboundedly.</li>
 </ul>
+
+<h2>Two ways to listen for a key press</h2>
+
+<p class="note"><strong>Revisit later.</strong> This explanation was confusing the first time
+(Day 3). Come back to it with a simpler walkthrough.</p>
+
+<pre><code>// 1. JSX prop: only inside &lt;main&gt;
+const onKeyDown = (e: React.KeyboardEvent&lt;HTMLElement&gt;) =&gt; {
+    if (e.key === 'Escape') setSelectedTruckId(null);
+};
+&lt;main onKeyDown={onKeyDown}&gt;...&lt;/main&gt;
+
+// 2. window: the whole page
+useEffect(() =&gt; {
+    const onKeyDown = (e: KeyboardEvent) =&gt; {
+        if (e.key === 'Escape') setSelectedTruckId(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () =&gt; window.removeEventListener('keydown', onKeyDown);
+}, []);</code></pre>
+
+<table>
+  <tr><th></th><th>JSX prop</th><th><code>window</code></th></tr>
+  <tr><td>Where it listens</td><td>Inside that element</td><td>The whole page</td></tr>
+  <tr><td>Works right after the page loads?</td><td>No. Something inside has to be clicked or tabbed to first.</td><td>Yes</td></tr>
+  <tr><td>Needs cleanup?</td><td>No</td><td>Yes, or listeners pile up</td></tr>
+  <tr><td>Can be blocked by a child calling <code>stopPropagation()</code>?</td><td>Yes</td><td>Yes</td></tr>
+  <tr><td>Clash with other page-wide Escape handlers?</td><td>Less likely</td><td>Possible (e.g. a popup)</td></tr>
+</table>
+
+<ul>
+  <li><strong>Simple rule:</strong> event on something you render &rarr; JSX prop. Event on the
+      whole page &rarr; <code>window</code>.</li>
+  <li><code>addEventListener</code> returns nothing. Write the function first, then pass it in.</li>
+  <li>Key presses travel <em>up</em> from whatever has focus. That's why a prop on
+      <code>&lt;main&gt;</code> can catch Escape pressed on a list row.</li>
+</ul>
+
+<h2>Recall pointers</h2>
+
+<p>From the Day 3 recap. The <strong>pointer</strong> is a reminder to think from, not to
+memorize. The <strong>interview answer</strong> is one sentence you could say out loud.</p>
+
+<h3>1. Why the map needs a ref for its callback, but buttons don't</h3>
+<p><strong>Pointer:</strong> attached once &rarr; goes stale &rarr; needs a ref. Attached every
+render &rarr; always fresh &rarr; no ref.</p>
+<p><strong>Interview answer:</strong> "The map sets up its click handler only once, so it would keep using an old copy of my function. A ref lets it grab the newest one when the click happens. Normal React buttons don't need this, because React hands them the newest function every time."</p>
+
+<h3>2. Defining a component inside another component</h3>
+<p><strong>Pointer:</strong> the problem is <em>re-creating</em>, not re-rendering. A new
+component every render &rarr; React throws the old one away &rarr; its state resets. Define
+components at the top level and pass props. (Storing it in a ref keeps it alive but freezes
+its values: the stale closure problem again.)</p>
+<p><strong>Interview answer:</strong> "If I put a component inside another one, React builds it from scratch every time the parent updates, so anything it was holding onto gets wiped. So I put components at the top of the file and pass data in."</p>
+
+<h3>3. Keys</h3>
+<p><strong>Pointer:</strong> unique among siblings in the same list, stable across renders.
+Two different lists can both use <code>truckId</code>. One list showing the same truck twice
+can't.</p>
+<p><strong>Interview answer:</strong> "A key just has to be different from the other items in the same list, and it shouldn't change. I use the item's id, not its position, so React doesn't mix up rows when the order changes."</p>
+
+<h3>4. React's event vs the browser's event</h3>
+<p><strong>Pointer:</strong> React listens once at the top of the app and builds its own event
+object while routing it. <code>addEventListener</code> skips React and gets the browser's
+original.</p>
+<ul>
+  <li><strong>JSX prop</strong> (<code>onClick</code>, <code>onKeyDown</code>, <code>onChange</code>)
+      &rarr; React's type: <code>React.KeyboardEvent&lt;HTMLInputElement&gt;</code></li>
+  <li><strong><code>addEventListener</code></strong> &rarr; the browser's type:
+      <code>KeyboardEvent</code> (global, no import)</li>
+</ul>
+<p><strong>Interview answer:</strong> "In JSX, React gives you its own version of the event. With <code>addEventListener</code>, you get the browser's version. They look alike, but they're two different things, so they have different types."</p>
+
+<h3>5. <code>useEffect</code> dependency arrays</h3>
+<p><strong>Pointer:</strong> no array: after every render. <code>[]</code>: once, after the first
+render. <code>[a]</code>: after the first render, then whenever <code>a</code> changes. Cleanup
+runs before each re-run and when the component goes away.</p>
+<p><strong>Interview answer:</strong> "No list: it runs after every update. Empty list: it runs once, at the start. A list with values: it runs at the start, then again whenever one of those values changes. The cleanup runs before each re-run and when the component goes away."</p>
 
 <h2>Interview talking points</h2>
 
@@ -554,15 +836,39 @@ without reasoning about sensitive mission data on a personal machine.</p>
   <tr><td>Drill</td><td>Fleet list from blank, StackBlitz</td><td>7/7 in 39 min</td></tr>
 </table>
 
-<p><strong>Next — Sun 12/6:</strong> a 20-minute DS/A warm-up (Maps &amp; Sets), then two
-30-minute drills: a debounced search box, and loading data with loading / error / empty
-states.</p>
+<p><strong>Day 3 — Sun 12/6: DS/A + two drills.</strong> Complete.</p>
+
+<table>
+  <tr><th>Part</th><th>What</th><th>Result</th></tr>
+  <tr><td>Recap</td><td>Recall questions on Days 1–2</td><td>Gaps filled; Recall pointers added</td></tr>
+  <tr><td>DS/A</td><td>Maps &amp; grouping</td><td>About 31 min (target 20), with help</td></tr>
+  <tr><td>Drill 2</td><td>Debounced search box</td><td>About 35 min solo + 19 with help</td></tr>
+  <tr><td>Drill 3</td><td>Loading / error / empty</td><td>All 6 rows, about 38 min, with help on the error</td></tr>
+</table>
+
+<p><strong>Next — Mon 12/7:</strong> recall recap, a 20-minute DS/A warm-up (arrays: group,
+sort, find pairs), project work (<code>setFeatureState</code>, symbol layers + heading), and a
+30-minute drill: sortable/filterable table.</p>
 
 <h2>Sources</h2>
 
-<p>All verified reachable when added (2026-12-03 and 2026-12-05).</p>
+<p>All verified reachable when added (2026-12-03, 12-05, 12-06, 12-07).</p>
 
 <ul>
+  <li><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Statements/try...catch">MDN — <code>try...catch</code></a> — <code>finally</code>: "It always executes, regardless of whether an exception was thrown or caught."</li>
+  <li><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/instanceof">MDN — <code>instanceof</code></a></li>
+  <li><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Statements/async_function">MDN — <code>async function</code></a> — <code>await</code> suspends "until the returned promise is fulfilled or rejected"; works with ordinary <code>try</code> / <code>catch</code>.</li>
+  <li><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Map">MDN — <code>Map</code></a></li>
+  <li><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Statements/for...of">MDN — <code>for...of</code></a></li>
+  <li><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/forEach">MDN — <code>Array.prototype.forEach()</code></a>
+      — "There is no way to stop or break a forEach() loop other than by throwing an exception"; "it does not wait for promises."</li>
+  <li><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/reduce">MDN — <code>Array.prototype.reduce()</code></a></li>
+  <li><a href="https://www.typescriptlang.org/docs/handbook/utility-types.html">TypeScript Handbook — Utility Types</a> — <code>Record&lt;Keys, Type&gt;</code>.</li>
+  <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/Window/setTimeout">MDN — <code>setTimeout()</code></a> — runs once, after a delay.</li>
+  <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/Window/clearTimeout">MDN — <code>clearTimeout()</code></a></li>
+  <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/Window/setInterval">MDN — <code>setInterval()</code></a> — repeats with a fixed delay.</li>
+  <li><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/String/includes">MDN — <code>String.prototype.includes()</code></a> — case-sensitive.</li>
+  <li><a href="https://react.dev/learn/synchronizing-with-effects">react.dev — Synchronizing with Effects</a> — "React will call your cleanup function each time before the Effect runs again."</li>
   <li><a href="https://react.dev/learn/rendering-lists">react.dev — Rendering Lists</a>
       — keys; "Index as a key often leads to subtle and confusing bugs."</li>
   <li><a href="https://react.dev/learn/your-first-component">react.dev — Your First Component</a>
