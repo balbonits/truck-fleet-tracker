@@ -688,6 +688,108 @@ render checks loading, then error with a retry button, then empty, then the list
 <p><strong>Later:</strong> React 19's <code>use()</code> can replace this with Suspense + an Error
 Boundary. Parked; see the Parking Lot in <code>AGENTS.md</code>.</p>
 
+<h2>DS/A warm-up 2: sort and find a pair</h2>
+
+<p><strong>Goal:</strong> sort packages by weight, and find two packages whose weights add up to
+a target.</p>
+
+<p><strong>Result:</strong> working. About 33 min (target 20). The first version came at 13 min,
+and the rest was fixing sort direction.</p>
+
+<h3>Two ways to find a pair</h3>
+<pre><code>// 1. Two pointers: needs the list sorted LIGHTEST FIRST
+// packages must be sorted lightest first (ascending)
+let left = 0, right = sorted.length - 1;
+while (left &lt; right) {
+  const sum = sorted[left].weight + sorted[right].weight;
+  if (sum === target) return [sorted[left].id, sorted[right].id];
+  if (sum &lt; target) left++;     // too small → take a bigger left
+  else right--;                  // too big → take a smaller right
+}
+
+// 2. Map: one pass, any order
+const seen = new Map&lt;number, string&gt;();   // weight → id
+for (const pkg of packages) {
+  const match = seen.get(target - pkg.weight);
+  if (match !== undefined) return [match, pkg.id];
+  seen.set(pkg.weight, pkg.id);
+}</code></pre>
+
+<table>
+  <tr><th></th><th>Work</th><th>Extra memory</th><th>Order matters?</th></tr>
+  <tr><td>Two pointers</td><td><code>n log n</code> (the sort)</td><td>a sorted copy</td><td>Yes, ascending</td></tr>
+  <tr><td>Map</td><td><code>n</code> (one pass)</td><td>the Map</td><td>No</td></tr>
+</table>
+
+<h3>Mistakes and what they teach</h3>
+<ol>
+  <li><strong>Swapped the comparison instead of the default.</strong> Then <code>'desc'</code>
+      sorted ascending. Change the default value, not the meaning of the labels.</li>
+  <li><strong>Two pointers on a heaviest-first list.</strong> It found 11 by luck (first check,
+      9 + 2) but returned <code>null</code> for 9 (4 + 5). "Too big, move right" only makes
+      the sum smaller when the right side holds the big numbers.</li>
+  <li><strong>Different pair, not a wrong pair.</strong> 11 = 9 + 2 = 7 + 4. Each version returns
+      the first pair it finds, and they search in different orders.</li>
+</ol>
+<p><strong>Design choice (his):</strong> <code>findPair</code> takes <code>isSorted</code> and
+trusts the caller to sort ascending. Say that rule out loud, or comment it.</p>
+
+<h2>Drill 4: sortable / filterable table</h2>
+
+<p><strong>Goal:</strong> show trucks in a table. Click a header to sort, click again to flip,
+and filter by status.</p>
+
+<p><strong>Result:</strong> 6/6. About 49 min (target 30), with help on the sort pattern and
+the filter.</p>
+
+<h3>The big lesson: store what the user picked, not the list</h3>
+<p>Second drill in a row (Drill 2 too). Keep the <strong>choices</strong> in state, and work out
+the list on every render: <strong>filter, then sort</strong>.</p>
+<pre><code>const [sortKey, setSortKey] = useState&lt;keyof Truck | null&gt;(null);  // null = original order
+const [sortDir, setSortDir] = useState&lt;'asc' | 'desc'&gt;('asc');
+const [statusFilter, setStatusFilter] = useState&lt;'all' | Truck['status']&gt;('all');
+
+const handleSort = (key: keyof Truck) =&gt; {
+  if (key === sortKey) setSortDir(sortDir === 'asc' ? 'desc' : 'asc');  // same column → flip
+  else { setSortKey(key); setSortDir('asc'); }                           // new column → asc
+};
+
+const filtered = statusFilter === 'all' ? trucks : trucks.filter((t) =&gt; t.status === statusFilter);
+const shown = sortKey === null ? filtered : filtered.toSorted((a, b) =&gt; {
+  const result = sortKey === 'speed' ? a.speed - b.speed : a[sortKey].localeCompare(b[sortKey]);
+  return sortDir === 'asc' ? result : -result;   // flip for desc
+});
+
+const arrow = (key: keyof Truck) =&gt; key !== sortKey ? '' : sortDir === 'asc' ? ' ▲' : ' ▼';</code></pre>
+
+<h3>Mistakes and what they teach</h3>
+<ol>
+  <li><strong><code>.sort()</code> on state.</strong> It changes the array in place and returns
+      the <strong>same</strong> array. React compares with <code>===</code>, sees no change, and
+      skips the re-render. Use <code>toSorted</code>.</li>
+  <li><strong>Sorted list stored in state.</strong> It goes out of sync once filtering is added.
+      Store the choices instead (above).</li>
+  <li><strong>JSX names:</strong> <code>colSpan={3}</code>, not <code>colspan="3"</code>.
+      <code>className</code>, not <code>class</code>.</li>
+  <li><strong>Props are one object:</strong> <code>({ truck }: { truck: Truck })</code>, not
+      <code>(truck: Truck)</code>.</li>
+  <li><strong>"Unexpected token. Did you mean <code>{'&gt;'}</code>?"</strong> A <code>&gt;</code>
+      (often the <code>=&gt;</code> of a <code>.map</code>) landed in plain JSX text because a
+      brace or closing tag was missing.</li>
+  <li><strong><code>&lt;select value&gt;</code> needs <code>onChange</code>.</strong> Otherwise
+      it's stuck. That's the controlled-input rule.</li>
+  <li><strong>A11y:</strong> header cells are <code>&lt;th&gt;</code>. Sort headers as
+      <code>&lt;button&gt;</code>s work with the keyboard. A select with no visible label needs
+      <code>aria-label</code>.</li>
+  <li><strong>Read the spec:</strong> the filter is one dropdown for the whole table, not a
+      dropdown per row.</li>
+</ol>
+
+<p><strong>Interview answer:</strong> "I keep the sort column, the direction, and the filter in
+state, not the sorted list. Each render I filter the full list, then sort a copy with
+<code>toSorted</code>. Clicking the same header flips the direction; a new header starts
+ascending."</p>
+
 <h2>Open items</h2>
 
 <ul>
@@ -753,6 +855,23 @@ memorize. The <strong>interview answer</strong> is one sentence you could say ou
 <h3>1. Why the map needs a ref for its callback, but buttons don't</h3>
 <p><strong>Pointer:</strong> attached once &rarr; goes stale &rarr; needs a ref. Attached every
 render &rarr; always fresh &rarr; no ref.</p>
+<p><strong>Simpler, step by step (re-explained Tue 12/8):</strong></p>
+<ol>
+  <li><code>useRef</code> has two uses. <code>containerRef</code> points at an HTML
+      element (the map's <code>&lt;div&gt;</code>). <code>onSelectTruckRef</code> just
+      <strong>stores a value</strong>: here, a function. No HTML involved.</li>
+  <li><code>onSelectTruck</code> is the prop <code>App</code> passes to <code>FleetMap</code>.
+      When a truck is clicked, the map calls it with the truck's id.</li>
+  <li>The map gets its click handler <strong>once</strong>, when it loads. React can't reach
+      into the map to update it. The map isn't React.</li>
+  <li>So we give the map a <strong>box</strong> (the ref). The box itself never changes. Only
+      what's inside does.</li>
+  <li><strong>We</strong> put the newest <code>onSelectTruck</code> in the box on every render:
+      <code>onSelectTruckRef.current = onSelectTruck</code>.</li>
+  <li>On click, the map opens the box: <code>onSelectTruckRef.current(id)</code>.</li>
+</ol>
+<p><strong>Who updates what:</strong> for <code>&lt;button onClick={fn}&gt;</code>, React updates
+the handler for you. For the map, React can't, so you update the box yourself.</p>
 <p><strong>Interview answer:</strong> "The map sets up its click handler only once, so it would keep using an old copy of my function. A ref lets it grab the newest one when the click happens. Normal React buttons don't need this, because React hands them the newest function every time."</p>
 
 <h3>2. Defining a component inside another component</h3>
@@ -846,15 +965,33 @@ without reasoning about sensitive mission data on a personal machine.</p>
   <tr><td>Drill 3</td><td>Loading / error / empty</td><td>All 6 rows, about 38 min, with help on the error</td></tr>
 </table>
 
-<p><strong>Next — Mon 12/7:</strong> recall recap, a 20-minute DS/A warm-up (arrays: group,
-sort, find pairs), project work (<code>setFeatureState</code>, symbol layers + heading), and a
-30-minute drill: sortable/filterable table.</p>
+<p><strong>Mon 12/7:</strong> missed, so it's folded into Tue as a double day.
+<code>setFeatureState</code> and symbol layers were dropped from the hands-on work, because
+HackerRank has no MapLibre. They're kept as talking points.</p>
+
+<p><strong>Day 4 — Tue 12/8 (double): in progress.</strong></p>
+
+<table>
+  <tr><th>Part</th><th>What</th><th>Result</th></tr>
+  <tr><td>Recap</td><td>Recall Days 1–3</td><td>Recall pointer 1 (map ref) re-explained</td></tr>
+  <tr><td>DS/A</td><td>Sort + find a pair (two pointers, Map)</td><td>About 33 min (target 20)</td></tr>
+  <tr><td>Drill 4</td><td>Sortable / filterable table</td><td>6/6, about 49 min, with help</td></tr>
+  <tr><td>DS/A</td><td>Flatten nested arrays / objects</td><td>To do</td></tr>
+  <tr><td>Drill 5</td><td>Polling component</td><td>To do</td></tr>
+  <tr><td>Drill 6</td><td>Vanilla JS → React</td><td>To do</td></tr>
+  <tr><td>Project</td><td>Connection state machine (<code>useReducer</code>)</td><td>To do</td></tr>
+</table>
 
 <h2>Sources</h2>
 
-<p>All verified reachable when added (2026-12-03, 12-05, 12-06, 12-07).</p>
+<p>All verified reachable when added (2026-12-03, 12-05, 12-06, 12-07, 12-08).</p>
 
 <ul>
+  <li><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/sort">MDN — <code>Array.prototype.sort()</code></a> — "sorts the elements of an array in place and returns the reference to the same array."</li>
+  <li><a href="https://react.dev/learn/choosing-the-state-structure">react.dev — Choosing the State Structure</a> — if you can work it out from props or other state during render, don't put it in state.</li>
+  <li><a href="https://react.dev/reference/react-dom/components/select">react.dev — <code>&lt;select&gt;</code></a> — "When you pass <code>value</code>, you must also pass an <code>onChange</code> handler."</li>
+  <li><a href="https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/th">MDN — <code>&lt;th&gt;</code></a></li>
+  <li><a href="https://developer.mozilla.org/en-US/docs/Web/Accessibility/ARIA/Reference/Attributes/aria-label">MDN — <code>aria-label</code></a></li>
   <li><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Statements/try...catch">MDN — <code>try...catch</code></a> — <code>finally</code>: "It always executes, regardless of whether an exception was thrown or caught."</li>
   <li><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/instanceof">MDN — <code>instanceof</code></a></li>
   <li><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Statements/async_function">MDN — <code>async function</code></a> — <code>await</code> suspends "until the returned promise is fulfilled or rejected"; works with ordinary <code>try</code> / <code>catch</code>.</li>

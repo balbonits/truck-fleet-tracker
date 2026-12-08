@@ -97,8 +97,8 @@ editor (StackBlitz / HackerRank sandbox) rather than VS Code.
 | --- | --- | --- | --- |
 | Sat 12/5 | -- | Fleet list + Escape-to-deselect | Same, timed 45 min cold, then review |
 | Sun 12/6 | Maps & Sets: counting, duplicates, fast lookup | -- | 2 x 30 min: debounced typeahead; fetch w/ loading/error/empty |
-| Mon 12/7 | Arrays: group, sort, find pairs | `setFeatureState`, symbol layers + heading | 30 min: sortable/filterable table |
-| Tue 12/8 | Flatten nested arrays / objects | Connection state machine (`useReducer`) | 30 min: polling component, cleanup; 30 min: **vanilla JS** component from a blank file (DOM APIs, no React), then port it to React |
+| Mon 12/7 | -- (missed; folded into Tue) | -- | -- |
+| Tue 12/8 (double) | Arrays: group, sort, find pairs; Flatten nested arrays / objects | Connection state machine (`useReducer`) | 30 min: sortable/filterable table; 30 min: polling component, cleanup; 30 min: **vanilla JS** component from a blank file (DOM APIs, no React), then port it to React |
 | Wed 12/9 | Trees: walk nested data (DFS / BFS) | `useSyncExternalStore` -> Context -> Zustand | 30 min: custom hook from scratch |
 | Thu 12/10 | Mixed problem + say the Big-O out loud | -- | **Full 60 min mock**, cold, narrated + debrief |
 | Fri 12/11 | Mixed problem, timed | Final guide pass | Second mock + JS fundamentals rapid-fire |
@@ -129,9 +129,14 @@ browser editor, and always end with stating the time and space cost in plain wor
 - **Day 3 (Sun 12/6): done.** DS/A Maps & grouping (~31 min, with help). Drill 2
   debounce (~35 min solo + 19 with help). Drill 3 loading/error/empty (6/6, ~38 min,
   help on getting the error into state).
-- **Next:** Mon 12/7 — recap, 20-min DS/A warm-up (arrays: group, sort, find pairs),
-  project `setFeatureState` + symbol layers with heading, 30-min drill: sortable/filterable
-  table.
+- **Mon 12/7: missed.** Folded into Tue as a double day. `setFeatureState` + symbol
+  layers dropped from hands-on work (HackerRank has no MapLibre); kept as a guide
+  talking point.
+- **Tue 12/8 (double): in progress.** Done: recap, DS/A sort + find pair (~33 min),
+  Drill 4 sortable/filterable table (6/6, ~49 min, with help). Recurring lesson: store
+  the user's choices, derive the list.
+- **Next (still Tue):** DS/A flatten, Drill 5 polling, Drill 6 vanilla JS → React,
+  project connection state machine.
 
 When a step or day completes, update this section and append to
 `docs/REVIEW_GUIDE.html` — including verified source links (fetch them, don't recall
