@@ -98,10 +98,10 @@ editor (StackBlitz / HackerRank sandbox) rather than VS Code.
 | Sat 12/5 | -- | Fleet list + Escape-to-deselect | Same, timed 45 min cold, then review |
 | Sun 12/6 | Maps & Sets: counting, duplicates, fast lookup | -- | 2 x 30 min: debounced typeahead; fetch w/ loading/error/empty |
 | Mon 12/7 | -- (missed; folded into Tue) | -- | -- |
-| Tue 12/8 (double) | Arrays: group, sort, find pairs; Flatten nested arrays / objects | Connection state machine (`useReducer`) | 30 min: sortable/filterable table; 30 min: polling component, cleanup; 30 min: **vanilla JS** component from a blank file (DOM APIs, no React), then port it to React |
-| Wed 12/9 | Trees: walk nested data (DFS / BFS) | `useSyncExternalStore` -> Context -> Zustand | 30 min: custom hook from scratch |
+| Tue 12/8 (double) | Arrays: group, sort, find pairs; Flatten nested arrays / objects | -- (moved to Fri) | 30 min: sortable/filterable table; 30 min: polling component, cleanup; 30 min: **vanilla JS** component from a blank file (DOM APIs, no React), then port it to React |
+| Wed 12/9 | Trees: walk nested data (DFS / BFS) | -- (moved to Fri) | 30 min: custom hook from scratch |
 | Thu 12/10 | Mixed problem + say the Big-O out loud | -- | **Full 60 min mock**, cold, narrated + debrief |
-| Fri 12/11 | Mixed problem, timed | Final guide pass | Second mock + JS fundamentals rapid-fire |
+| Fri 12/11 | Mixed problem, timed | Final guide pass, **then** project work, only after all drills and reviews are done: connection state machine (`useReducer`), `useSyncExternalStore` -> Context -> Zustand | Second mock + JS fundamentals rapid-fire (do these first) |
 
 DS/A warm-ups are frontend-flavored (the kind that show up in UI work), done in a plain
 browser editor, and always end with stating the time and space cost in plain words.
@@ -135,8 +135,14 @@ browser editor, and always end with stating the time and space cost in plain wor
 - **Tue 12/8 (double): in progress.** Done: recap, DS/A sort + find pair (~33 min),
   Drill 4 sortable/filterable table (6/6, ~49 min, with help). Recurring lesson: store
   the user's choices, derive the list.
-- **Next (still Tue):** DS/A flatten, Drill 5 polling, Drill 6 vanilla JS → React,
-  project connection state machine.
+- DS/A flatten done (recursion, with help).
+- Drill 5 polling done (~45 min, hints + rewrite for unmount cleanup). From Drill 5 on, he
+  asks for hints freely; offer a "Hint 1: the shape" up front.
+- Drill 6 vanilla JS → React done (4/4 both parts, solo). **Tue 12/8 (double): done.**
+- **Next:** Wed 12/9 — recap, DS/A trees (DFS / BFS), 30-min drill: custom hook from
+  scratch. Recap ideas: `.then` vs `try`/`await`, CSS hide vs unmount, `innerHTML` XSS,
+  props vs Context wording, storing choices instead of derived lists.
+  All project work moved to Fri, after the exercises and reviews.
 
 When a step or day completes, update this section and append to
 `docs/REVIEW_GUIDE.html` — including verified source links (fetch them, don't recall

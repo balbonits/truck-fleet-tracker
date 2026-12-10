@@ -785,10 +785,197 @@ const arrow = (key: keyof Truck) =&gt; key !== sortKey ? '' : sortDir === 'asc' 
       dropdown per row.</li>
 </ol>
 
-<p><strong>Interview answer:</strong> "I keep the sort column, the direction, and the filter in
+<p><strong>Interview answer (Drill 4):</strong> "I keep the sort column, the direction, and the filter in
 state, not the sorted list. Each render I filter the full list, then sort a copy with
 <code>toSorted</code>. Clicking the same header flips the direction; a new header starts
 ascending."</p>
+<h2>DS/A warm-up 3: flatten</h2>
+
+<p><strong>Goal:</strong> turn nested lists into one flat list.</p>
+
+<h3>Task 1: one level (all truck ids from all regions)</h3>
+<pre><code>const result: string[] = [];
+for (const region of regions) result.push(...region.trucks);
+// or in one line: regions.flatMap((r) =&gt; r.trucks)</code></pre>
+<p><strong>Mistake:</strong> <code>push(region.trucks)</code> adds the <strong>whole array</strong>
+as one item, so you get a list of lists. <code>push(...region.trucks)</code> unpacks it into
+separate items. Also: return the result, or the caller gets <code>undefined</code>.</p>
+
+<h3>Task 2: any depth (recursion)</h3>
+<p>Nested loops handle a fixed number of levels. When the depth is unknown, use recursion.
+Every level asks the same question: <strong>number or list?</strong> A number: keep it. A list:
+let the same function flatten it.</p>
+<pre><code>// A. Calls itself. Each level returns its own small list.
+const flattenDeep = (list: Nested): number[] =&gt; {
+  const result: number[] = [];
+  for (const item of list) {
+    if (typeof item === 'number') result.push(item);
+    else result.push(...flattenDeep(item));
+  }
+  return result;
+};
+
+// B. Inner helper. One shared result for every level.
+const flattenDeepWithWalk = (list: Nested): number[] =&gt; {
+  const result: number[] = [];
+  const walk = (items: Nested) =&gt; {
+    for (const item of items) {
+      if (typeof item === 'number') result.push(item);
+      else walk(item);
+    }
+  };
+  walk(list);
+  return result;
+};</code></pre>
+<p><strong>Why no helper is needed in A:</strong> <code>flattenDeep</code> already does the job
+for any list, and an inner list is just another list. A helper is only for sharing one
+<code>result</code>.</p>
+<p>Built in: <code>list.flat(Infinity)</code>. Interviews usually ask you to write it yourself.</p>
+
+<h3>How the work grows</h3>
+<ul>
+  <li><code>allTrucks</code>: regions + trucks. One pass, linear.</li>
+  <li><code>flattenDeep</code>: total items, linear. But version A copies each number up one
+      level at a time, so a number 4 levels deep gets copied 4 times. Version B copies each
+      number once.</li>
+  <li>Memory: recursion grows with <strong>how deep</strong> the nesting goes (one call per level).</li>
+</ul>
+
+
+<h2>Drill 5: polling component</h2>
+
+<p><strong>Goal:</strong> fetch truck speeds every 2 seconds, and stop cleanly when told to.</p>
+
+<p><strong>Result:</strong> rows 1–5 working by himself, with hints. Row 6 was fixed with a full
+rewrite he asked for. About 45 min (target 30).</p>
+
+<h3>The key idea: the effect lives as long as the component</h3>
+<ul>
+  <li><strong>Mount</strong> (the component appears): the effect starts the timer.</li>
+  <li><strong>Unmount</strong> (the component is removed): React runs the cleanup, and the timer stops.</li>
+  <li>A dependency changes (<code>isPaused</code>): cleanup runs first, then the effect runs again.</li>
+</ul>
+
+<pre><code>const SpeedBoard = () =&gt; {
+  const [isPaused, setIsPaused] = useState(false);
+  // trucks, lastUpdated, error ...
+
+  useEffect(() =&gt; {
+    if (isPaused) return;                 // paused → no timer
+
+    const load = async () =&gt; {
+      try {
+        const res = await fakeFetchSpeeds();
+        setTrucks(res);
+        setLastUpdated(new Date().toLocaleTimeString());
+        setError(null);                   // clear on success
+      } catch (e) {
+        setError(e instanceof Error ? e.message : 'Something went wrong');
+      }
+    };
+
+    load();                               // right away
+    const id = setInterval(load, 2000);   // then every 2 s
+    return () =&gt; clearInterval(id);       // on Pause AND on unmount
+  }, [isPaused]);
+  ...
+};
+
+const App = () =&gt; {
+  const [showBoard, setShowBoard] = useState(true);
+  return (
+    &lt;main&gt;
+      &lt;button onClick={() =&gt; setShowBoard(!showBoard)}&gt;{showBoard ? 'Hide' : 'Show'} Board&lt;/button&gt;
+      {showBoard &amp;&amp; &lt;SpeedBoard /&gt;}     {/* removed → cleanup runs */}
+    &lt;/main&gt;
+  );
+};</code></pre>
+
+<h3>Mistakes and what they teach</h3>
+<ol>
+  <li><strong><code>try</code>/<code>catch</code> inside <code>.then()</code>.</strong>
+      <code>.then</code> only runs on success, so a failure skipped it and the
+      <code>catch</code> never ran. Put the <code>try</code> <strong>around the
+      <code>await</code></strong>. Use <code>await</code> or <code>.then</code>, not both.</li>
+  <li><strong>Hiding with CSS (<code>visibility: hidden</code>).</strong> The component is still
+      mounted, so the timer keeps running. To stop it, <strong>remove</strong> it:
+      <code>{show &amp;&amp; &lt;X /&gt;}</code>.</li>
+  <li><strong>Hide linked to Pause.</strong> It stopped the fetching, but mixed two ideas: Show
+      undid a manual Pause, and Resume worked while hidden. Keep each piece of state doing one job.</li>
+  <li><strong>Everything in <code>App</code>.</strong> Split it: <code>SpeedBoard</code> owns the
+      polling, and <code>App</code> only decides whether it exists.</li>
+  <li><strong><code>load</code> inside the effect.</strong> The effect then uses only what it
+      defines itself, so there are no missing-dependency warnings.</li>
+</ol>
+
+<p><strong>Design note:</strong> on error, keep the last good list on screen. Show the error
+next to it, and let "Last updated" show how old the data is. A live dashboard shouldn't go
+blank on every hiccup.</p>
+
+<p><strong>Interview answer:</strong> "The polling lives in an effect inside the component that
+shows the data. It fetches once, then starts an interval, and the cleanup clears the interval.
+React runs that cleanup when I pause, because the dependency changes, and when the component
+unmounts. So hiding the board by removing it stops the requests. Hiding it with CSS wouldn't."</p>
+
+<h2>Drill 6: vanilla JS → React</h2>
+
+<p><strong>Goal:</strong> a clickable truck list with only DOM code, then the same list in React.</p>
+
+<p><strong>Result:</strong> both parts 4/4, solo. Part A took about 20 min (target 20). Part B took
+about 20 min (target 10).</p>
+
+<h3>Part A: vanilla JS (his approach: change only what changed)</h3>
+<pre><code>liEl.addEventListener('click', () =&gt; {
+  clearList(ulEl);                           // un-bold every row
+  liEl.style.fontWeight = 'bold';
+  liEl.setAttribute('aria-current', 'true');
+});
+liEl.textContent = `${truckId} · ${status}`; // NOT innerHTML</code></pre>
+
+<h3>Things to fix in Part A</h3>
+<ol>
+  <li><strong><code>innerHTML</code> → <code>textContent</code>.</strong> <code>innerHTML</code>
+      parses HTML, so a string like <code>&lt;img onerror=...&gt;</code> from a server would run
+      (XSS). <code>textContent</code> is plain text. A strong security point for a defense company.</li>
+  <li><strong><code>ev.target</code> → <code>liEl</code> or <code>ev.currentTarget</code>.</strong>
+      <code>target</code> is what was actually clicked, which could be a child element.
+      <code>currentTarget</code> is the element the listener is on.</li>
+  <li><strong>Keyboard:</strong> an <code>&lt;li&gt;</code> can't be reached with Tab. Put a
+      <code>&lt;button&gt;</code> inside it.</li>
+</ol>
+
+<h3>Part B: React</h3>
+<pre><code>const [selected, setSelected] = useState&lt;string | null&gt;(null);
+...
+&lt;TruckListRow
+  key={truck.truckId}
+  {...truck}
+  selected={selected === truck.truckId}   // the row only gets true / false
+  onClick={() =&gt; setSelected(truck.truckId)}
+/&gt;</code></pre>
+<ul>
+  <li>Type the data: <code>const TRUCKS: Truck[]</code>.</li>
+  <li>A selected id is a <code>string | null</code>, not a <code>ReactNode</code>. That type lets
+      almost anything through.</li>
+  <li>Let the parent decide <code>isSelected</code>. The row doesn't need to know the id.</li>
+</ul>
+
+<h3>What React did for you</h3>
+<ul>
+  <li><strong>You describe, React updates.</strong> In vanilla JS you un-bold every row, then
+      bold one. In React you set <code>selectedId</code>, and React works out what changed.</li>
+  <li><strong>State lives in one place.</strong> In vanilla JS, "selected" lived in DOM attributes.
+      In React it's one variable, and the screen always matches it.</li>
+  <li><strong>Safe text.</strong> JSX escapes text by default, so there's no <code>innerHTML</code>
+      risk.</li>
+  <li><strong>Listeners are handled for you.</strong> They're attached and removed as rows come and go.</li>
+</ul>
+<p><strong>Words:</strong> data from parent to child is <strong>props</strong>.
+<strong>Context</strong> is a specific React tool, the Context API. Don't mix them up.</p>
+
+<p><strong>Interview answer:</strong> "In vanilla JS I tell the DOM <em>how</em> to change. In
+React I describe <em>what</em> it should look like for the current state, and React makes the
+changes."</p>
 
 <h2>Open items</h2>
 
@@ -969,24 +1156,35 @@ without reasoning about sensitive mission data on a personal machine.</p>
 <code>setFeatureState</code> and symbol layers were dropped from the hands-on work, because
 HackerRank has no MapLibre. They're kept as talking points.</p>
 
-<p><strong>Day 4 — Tue 12/8 (double): in progress.</strong></p>
+<p><strong>Day 4 — Tue 12/8 (double): complete</strong> (ran past midnight).</p>
 
 <table>
   <tr><th>Part</th><th>What</th><th>Result</th></tr>
   <tr><td>Recap</td><td>Recall Days 1–3</td><td>Recall pointer 1 (map ref) re-explained</td></tr>
   <tr><td>DS/A</td><td>Sort + find a pair (two pointers, Map)</td><td>About 33 min (target 20)</td></tr>
   <tr><td>Drill 4</td><td>Sortable / filterable table</td><td>6/6, about 49 min, with help</td></tr>
-  <tr><td>DS/A</td><td>Flatten nested arrays / objects</td><td>To do</td></tr>
-  <tr><td>Drill 5</td><td>Polling component</td><td>To do</td></tr>
-  <tr><td>Drill 6</td><td>Vanilla JS → React</td><td>To do</td></tr>
-  <tr><td>Project</td><td>Connection state machine (<code>useReducer</code>)</td><td>To do</td></tr>
+  <tr><td>DS/A</td><td>Flatten: one level + recursion</td><td>Done, about 34 min, with help on recursion</td></tr>
+  <tr><td>Drill 5</td><td>Polling component</td><td>6/6 with hints + a rewrite for row 6, about 45 min</td></tr>
+  <tr><td>Drill 6</td><td>Vanilla JS → React</td><td>4/4 both parts, solo; about 20 + 20 min</td></tr>
+  <tr><td>Project</td><td>Connection state machine (<code>useReducer</code>)</td><td>Moved to Fri, after all drills and reviews</td></tr>
 </table>
+
+<p><strong>Next — Wed 12/9:</strong> recall recap, DS/A warm-up (trees: walk nested data, DFS / BFS), and a 30-minute drill: a custom hook from scratch. Project work is moved to Fri, after all the drills and reviews.</p>
 
 <h2>Sources</h2>
 
-<p>All verified reachable when added (2026-12-03, 12-05, 12-06, 12-07, 12-08).</p>
+<p>All verified reachable when added (2026-12-03, 12-05, 12-06, 12-07, 12-08, 12-09).</p>
 
 <ul>
+  <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/Node/textContent">MDN — <code>textContent</code></a></li>
+  <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/Element/innerHTML">MDN — <code>innerHTML</code></a> — "probably the most common vector for cross-site scripting (XSS) attacks."</li>
+  <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/Event/currentTarget">MDN — <code>Event.currentTarget</code></a> — "the element to which the event handler has been attached."</li>
+  <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/Window/clearInterval">MDN — <code>clearInterval()</code></a> — "cancels a timed, repeating action" set up with <code>setInterval()</code>.</li>
+  <li><a href="https://react.dev/learn/conditional-rendering">react.dev — Conditional Rendering</a> — <code>{cond &amp;&amp; &lt;A /&gt;}</code>: render it only when the condition is true.</li>
+  <li><a href="https://react.dev/learn/synchronizing-with-effects">react.dev — Synchronizing with Effects</a> — cleanup runs "one final time when the component unmounts (gets removed)."</li>
+  <li><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/Spread_syntax">MDN — Spread syntax (<code>...</code>)</a></li>
+  <li><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/flatMap">MDN — <code>Array.prototype.flatMap()</code></a> — a <code>map()</code> then <code>flat()</code> of depth 1.</li>
+  <li><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/flat">MDN — <code>Array.prototype.flat()</code></a> — depth defaults to 1; the page shows <code>flat(Infinity)</code>.</li>
   <li><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/sort">MDN — <code>Array.prototype.sort()</code></a> — "sorts the elements of an array in place and returns the reference to the same array."</li>
   <li><a href="https://react.dev/learn/choosing-the-state-structure">react.dev — Choosing the State Structure</a> — if you can work it out from props or other state during render, don't put it in state.</li>
   <li><a href="https://react.dev/reference/react-dom/components/select">react.dev — <code>&lt;select&gt;</code></a> — "When you pass <code>value</code>, you must also pass an <code>onChange</code> handler."</li>
