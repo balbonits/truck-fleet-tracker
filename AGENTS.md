@@ -162,8 +162,14 @@ browser editor, and always end with stating the time and space cost in plain wor
 - Thu 12/10 done so far: recap (Promises, Context explained as a "pipe, not a store"), DS/A
   trees (a learning session; he should re-try `namesByLevel` from the idea). **Next:**
   Drill 7 custom hook — done (4/4, step by step). Mock 1 done (6/6 in ~61 min).
-- Fri 12/11: recap, DS/A stale trucks, JS rapid-fire (5 solid / 5 learned) done. **Next:**
-  final guide pass → Context, then Zustand → project work.
+- Fri 12/11: recap, DS/A stale trucks, JS rapid-fire (5 solid / 5 learned), final guide pass
+  (contents, Monday cheat sheet, text-size picker) done. Then **rebuilt the project from
+  scratch** (his call; old code in git): server (`server/index.ts`: WS broadcast + `GET /fleet`
+  with CORS and 1-in-5 failures), Feature 1 (load/error/retry, `attempt` counter + `ignore`),
+  Feature 2 (live WS positions), Feature 3 (status filter + generic sort; Claude applied the
+  `compare` helper at his request, he was tired). **Next:** Feature 4 search (`useDebounce`
+  in `src/hooks/`), 5 map + selection, 6 Context then Zustand, 7 stale trucks, 8 connection
+  state machine. Later: rebuild Feature 1 with React 19 `use` + Suspense to compare.
 - **His stance on the mindset items (Thu 12/10):** not a one-day fix, and he may not want
   to rewire how he thinks. Don't push a paradigm shift, but **do bring it up**: whenever a
   mistake comes from *any* thought-process pattern (now vs later, results vs choices,

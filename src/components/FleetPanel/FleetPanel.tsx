@@ -1,14 +1,25 @@
-import { useEffect, useState } from "react";
-import type { TelemetryMessage, TruckPosition } from "../../types";
+import { useEffect, useState, useId } from "react";
+import { type TruckStatus, type TelemetryMessage, type TruckPosition } from "../../types";
 import { fetchFleet } from "../../lib/api";
 const STREAM_URL = import.meta.env.VITE_FLEET_STREAM_URL ?? 'ws://localhost:8090';
+
+type SortKey = 'truckId' | 'status' | 'speed' | 'heading';
+
+// numbers subtract, anything else compares as text
+const compare = (x: string | number, y: string | number) =>
+    typeof x === 'number' && typeof y === 'number'
+        ? x - y
+        : String(x).localeCompare(String(y));
 
 export const FleetPanel = () => {
     const [fleet, setFleet] = useState<TruckPosition[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [attempt, setAttempt] = useState(0);
-
+    const [statusFilter, setStatusFilter] = useState<TruckStatus | 'all'>('all');
+    const filterId = useId();
+    const sortId = useId();
+    const [sortBy, setSortBy] = useState<SortKey>('truckId');
 
     const retry = () => {
         setError(null);
@@ -51,13 +62,35 @@ export const FleetPanel = () => {
         return() => ws.close();
     }, []);
 
+    const shown = statusFilter === 'all' ? fleet : fleet.filter(truck => truck.status === statusFilter);
+    const sorted = shown.toSorted((a, b) => compare(a[sortBy], b[sortBy]));
+
     if (loading) return <p>loading...</p>;
     if (error) return <p>{error}<br /><button onClick={retry}>Try again</button></p>;
     return <div>
-        {fleet.length === 0 
+        <span>
+            <label htmlFor={filterId}>Status: </label>
+            <select id={filterId} onChange={(ev) => setStatusFilter(ev.target.value as TruckStatus | 'all')} value={statusFilter}>
+                <option value={'all'}>all</option>
+                <option value={'idle'}>idle</option>
+                <option value={'moving'}>moving</option>
+                <option value={'stopped'}>stopped</option>
+                <option value={'offline'}>offline</option>
+            </select>
+        </span>
+        <span>
+            <label htmlFor={sortId}>Sort by: </label>
+            <select id={sortId} onChange={(ev) => setSortBy(ev.target.value as SortKey)} value={sortBy}>
+                <option value={'truckId'}>truckId</option>
+                <option value={'status'}>status</option>
+                <option value={'speed'}>speed</option>
+                <option value={'heading'}>heading</option>
+            </select>
+        </span>
+        {sorted.length === 0 
             ? <p>No Trucks</p> 
             : <ul>
-                {fleet.map(({truckId, status, speed, currentLocation}) => <li key={truckId}>
+                {sorted.map(({truckId, status, speed, currentLocation}) => <li key={truckId}>
                         {truckId} · {status} · {speed} mph · {currentLocation.lat.toFixed(4)}
                 </li>)}
             </ul>}
