@@ -33,9 +33,21 @@ chosen to keep the domain non-sensitive. Keep truck naming in the code.
   instructions must be direct: short sentences, one idea per line, common words, no
   idioms. For tasks, state the goal in one plain sentence first, then show a small
   input → output example worked by hand.
+- **Name every StackBlitz project.** All StackBlitz projects show up as "Vitejs - Vite
+  (duplicated)", so "Drill 3" means nothing to him. In the Setup line, give a name to
+  rename it to (e.g. "drill-08-mock-fleet-panel"). When referring to past work, use the
+  topic + date, and point to the guide section.
 - **Every exercise starts with a Setup line, first thing:** new or existing project,
   where (StackBlitz / this repo), and the template (React + TypeScript, TypeScript
   only, etc.). Example: "**Setup:** new StackBlitz project · React + TypeScript".
+- **Concept before technique.** Before any code for a new topic, explain what the
+  topic *is* and *why* it exists, in plain words with a picture or real-life example,
+  and check he gets it (one short question). Only then show techniques. Skipping this is
+  not teaching.
+- **Teach from what he knows, then step up.** When he's stuck on a new idea (e.g. a
+  queue for BFS), first show a "long" version built only from things he's already done
+  (flatten, sort, map), even if it's slower. Then show the efficient version as an
+  upgrade of that, naming what changed and why. Don't open with the "most correct" answer.
 - **No branches.** He commits straight to `main`. Don't suggest branching or PRs.
 
 ## Keeping him on track
@@ -139,7 +151,28 @@ browser editor, and always end with stating the time and space cost in plain wor
 - Drill 5 polling done (~45 min, hints + rewrite for unmount cleanup). From Drill 5 on, he
   asks for hints freely; offer a "Hint 1: the shape" up front.
 - Drill 6 vanilla JS → React done (4/4 both parts, solo). **Tue 12/8 (double): done.**
-- **Next:** Wed 12/9 — recap, DS/A trees (DFS / BFS), 30-min drill: custom hook from
+- **Wed 12/9: missed.** Wed + Thu + Fri work runs from Thu 12/10, in this order:
+  recap → DS/A trees → custom hook drill → 60-min mock → DS/A mixed + JS fundamentals
+  rapid-fire → final guide pass → **additional learning last** (he values it as much as
+  prep): Context API first (new to him), then Zustand (he has used it) to compare
+  re-renders; `useSyncExternalStore` optional; then the connection state machine. The second mock is dropped unless
+  there is time.
+- Thu 12/10 done so far: recap (Promises, Context explained as a "pipe, not a store"), DS/A
+  trees (a learning session; he should re-try `namesByLevel` from the idea). **Next:**
+  Drill 7 custom hook — done (4/4, step by step). Mock 1 done (6/6 in ~61 min). **Next:** DS/A mixed + JS
+  fundamentals rapid-fire.
+- **His stance on the mindset items (Thu 12/10):** not a one-day fix, and he may not want
+  to rewire how he thinks. Don't push a paradigm shift, but **do bring it up**: whenever a
+  mistake comes from *any* thought-process pattern (now vs later, results vs choices,
+  interview flow, or a new one spotted), name the pattern and briefly show the mental
+  picture behind it, to see if it sparks a breakthrough. Watch for new patterns too. Default guardrail: at `await` / timers / `set...`, ask "now
+  or later?" out loud. His step-by-step way of thinking is a strength everywhere else.
+- **Habits and mindset to fix (review if time; mindset items need the mental picture, not
+  repetition):** "now vs later" (state/timers/promises), storing
+  results instead of choices, which argument belongs to which call. See guide "Where I trip".
+- **Fri 12/11 (his call):** work in `truck-fleet-tracker` to apply everything learned in
+  this prep (Context, Zustand, state machine, polling/cleanup, derived state, a11y, etc.).
+- **Was next:** Wed 12/9 — recap, DS/A trees (DFS / BFS), 30-min drill: custom hook from
   scratch. Recap ideas: `.then` vs `try`/`await`, CSS hide vs unmount, `innerHTML` XSS,
   props vs Context wording, storing choices instead of derived lists.
   All project work moved to Fri, after the exercises and reviews.

@@ -977,6 +977,364 @@ liEl.textContent = `${truckId} · ${status}`; // NOT innerHTML</code></pre>
 React I describe <em>what</em> it should look like for the current state, and React makes the
 changes."</p>
 
+<h2>Promises in plain words</h2>
+<p>A Promise is a "<strong>I'll tell you later</strong>" value. It ends as <strong>success</strong>
+(resolve, with the data) or <strong>failure</strong> (reject, with an error).</p>
+<pre><code>// A. .then / .catch
+fetchX()
+  .then((data) =&gt; {
+    if (!Array.isArray(data)) throw new Error('Bad data');  // goes to the next .catch
+    setTrucks(data);
+  })                                     // runs ONLY on success
+  .catch((e) =&gt; setError(e.message));   // network errors AND your own throws
+
+// B. async / await
+try {
+  const data = await fetchX();          // on failure it THROWS here...
+  setTrucks(data);
+} catch (e) {
+  setError(e instanceof Error ? e.message : 'Something went wrong');   // ...and lands here
+}</code></pre>
+<p><strong>Rule:</strong> <code>.then</code> + <code>.catch</code>, <strong>or</strong>
+<code>try</code> + <code>await</code>. A <code>try</code> <em>inside</em> <code>.then</code> never
+runs on failure, because <code>.then</code> is skipped.</p>
+
+<h2>Context vs Zustand / Redux</h2>
+<p><strong>One sentence:</strong> "Context is a pipe that delivers a value to any depth, and every
+reader re-renders when it changes. Zustand and Redux are stores that hold the state and re-render
+only the components whose piece changed."</p>
+<pre><code>            App
+   const [theme, setTheme] = useState('dark')     ← the value lives HERE
+             │
+   &lt;ThemeContext.Provider value={theme}&gt;          ← pipe opens
+     ┌───────┴────────┐
+   Header          FleetPage                      ← no props passed through
+     │                │
+   Logo           FleetList
+ useContext → 'dark'  │
+                  FleetListRow
+                  useContext → 'dark'            ← delivered straight here</code></pre>
+<ul>
+  <li><strong>Prop drilling:</strong> passing a prop through components that don't use it. Context avoids that.</li>
+  <li><strong>Context:</strong> good for values that rarely change (theme, user, language).</li>
+  <li><strong>Store (Zustand):</strong> good for shared data that changes often (truck positions at 10 Hz).
+      <code>useStore(s =&gt; s.theme)</code> re-renders only when <code>theme</code> changes.</li>
+</ul>
+
+<h2>Recall answers (Thu 12/10)</h2>
+<ul>
+  <li><strong>CSS hide vs unmount:</strong> <code>visibility: hidden</code> keeps it mounted, so the
+      timer keeps running. <code>{show &amp;&amp; &lt;X /&gt;}</code> unmounts it, and the cleanup stops the timer.</li>
+  <li><strong><code>textContent</code> vs <code>innerHTML</code>:</strong> script injection (XSS).
+      <code>innerHTML</code> runs the string as HTML. <code>textContent</code> shows it as plain text.</li>
+  <li><strong>State vs derived (one sentence):</strong> "Keep what the user picked in state, and work
+      out the list from it on every render."</li>
+  <li><strong>Words:</strong> parent → child data is <strong>props</strong>. Context is the API above.</li>
+</ul>
+
+<h2>DS/A warm-up 4: trees</h2>
+
+<p><strong>Goal:</strong> walk a tree of depots. Count all the trucks, and list the names floor by floor.</p>
+
+<p><strong>Result:</strong> a learning session more than a timed drill. <code>countTrucks</code>
+was written with help. The floor-by-floor versions were written by Claude and walked through
+together. Re-try <code>namesByLevel</code> from the one-sentence idea, without looking.</p>
+
+<h3>The data first</h3>
+<pre><code>{ name: 'West', trucks: 3, children: [ ...depots... ] }</code></pre>
+<ul>
+  <li><code>trucks</code>: a <strong>number</strong>, how many trucks are parked <strong>at this depot</strong>.</li>
+  <li><code>children</code>: the <strong>depots under this one</strong> (sub-depots). They're depots, not trucks.</li>
+  <li><strong>Level</strong> (floor): how many steps down from HQ. HQ is 0, West/East are 1, LA/SF/NYC are 2.</li>
+</ul>
+<pre><code>HQ           2 trucks, sub-depots: West, East
+├─ West      3 trucks, sub-depots: LA, SF
+│  ├─ LA     5 trucks
+│  └─ SF     1 truck
+└─ East      4 trucks, sub-depot: NYC
+   └─ NYC    6 trucks</code></pre>
+<p>Trees are everywhere in frontend: folders, the DOM, React's component tree.</p>
+
+<h3>Two orders to visit a tree</h3>
+<ul>
+  <li><strong>Depth-first:</strong> go all the way down one branch, then come back up.
+      HQ → West → LA → SF → East → NYC. Fine when order doesn't matter (counting).</li>
+  <li><strong>Breadth-first:</strong> finish a whole floor before going down.
+      HQ → West → East → LA → SF → NYC. For when "closer to the top first" matters.</li>
+</ul>
+
+<h3>Task 1: <code>countTrucks</code> (depth-first, recursion)</h3>
+<p><strong>The idea:</strong> a branch's total = the trucks at this depot + the total of each
+sub-depot's branch. East: 4 + (NYC's branch = 6) = 10.</p>
+<pre><code>const countTrucks = (depot: Depot): number =&gt; {
+  let total = depot.trucks;                 // 1. the trucks at this depot
+  for (const child of depot.children) {     // 2. each sub-depot
+    total += countTrucks(child);            // 3. + its whole branch (recursion)
+  }
+  return total;                             // 4. this branch's total
+};</code></pre>
+<p><strong>His own long version</strong> (<code>countTrucksLong</code>): flatten every depot's
+<code>trucks</code> into a list, then add the list up. It's easier to follow, but it's two passes
+and does extra copying.</p>
+<p><strong>Bugs he hit:</strong> the recursive call's result was thrown away (it needs
+<code>push(...)</code> or <code>+=</code>). And <code>result += result + num</code> doubles every
+step: <code>+=</code> already adds to itself.</p>
+<p><strong>Missing data?</strong> With the <code>Depot</code> type, the fields are required, so no
+check is needed. <code>any</code> turns checking off. If data may really be missing, type it as
+optional and default it: <code>depot.trucks ?? 0</code>, <code>depot.children ?? []</code>.
+"Trust the type inside, check data at the edge."</p>
+
+<h3>Task 2: names floor by floor (breadth-first)</h3>
+<p><strong>Per-floor</strong>: write down this floor's names, then gather all their sub-depots
+into the next floor. Repeat until a floor is empty.</p>
+<pre><code>let floor: Depot[] = [root];
+while (floor.length &gt; 0) {
+  const nextFloor: Depot[] = [];
+  for (const depot of floor) {
+    result.push(depot.name);
+    for (const child of depot.children) nextFloor.push(child);
+  }
+  floor = nextFloor;
+}</code></pre>
+<p><strong>Per-depot (to-do list / queue)</strong>: read the first depot on the to-do list, write
+its name, and add its sub-depots to the <strong>end</strong>. Repeat until the list is empty.
+Because West's sub-depots go behind East, East is read first, and the result still comes out
+floor by floor.</p>
+<pre><code>const toDo: Depot[] = [root];
+let next = 0;                          // a counter, instead of removing from the front
+while (next &lt; toDo.length) {
+  const depot = toDo[next];
+  next++;
+  result.push(depot.name);
+  for (const child of depot.children) toDo.push(child);
+}</code></pre>
+<p><strong>The bridge version:</strong> flatten with depth, then sort by depth, then map to names.
+It works, and every step was familiar, but the sort makes it <code>n log n</code>.</p>
+<p>Any tree shape works: a depot with <code>children: []</code> just adds nothing.</p>
+
+<h3>Big-O</h3>
+<p><strong>n</strong> = number of depots. <strong>d</strong> = number of floors. <strong>w</strong> =
+the most depots held <strong>at the same time</strong> = the size of the biggest floor, wherever
+it is (top, middle, or bottom).</p>
+<p><strong>Space</strong> means the most memory in use at <strong>one moment</strong> ("the most
+stuff on your desk at once"), not the total over time. Example: two companies with 7 depots
+each. A wide one (HQ + 6 under it) has w = 6. A tall one (one depot per floor) has w = 1.</p>
+<table>
+  <tr><th>Function</th><th>Time</th><th>Space</th></tr>
+  <tr><td><code>countTrucks</code></td><td>O(n): each depot once</td><td>O(d): one waiting call per floor</td></tr>
+  <tr><td><code>countTrucksLong</code></td><td>O(n × d): copies numbers up every floor</td><td>O(n): a list of all the numbers</td></tr>
+  <tr><td><code>namesByLevel</code> (per-floor)</td><td>O(n)</td><td>O(w): one floor at a time</td></tr>
+  <tr><td>per-depot with <code>splice(0, 1)</code> / <code>shift()</code></td><td>up to O(n²): removing the first item shifts all the others</td><td>O(w)</td></tr>
+  <tr><td>per-depot with a <code>next</code> counter</td><td>O(n)</td><td>O(n): the to-do list keeps everything</td></tr>
+</table>
+<p>Every version also needs O(n) for its <code>result</code> list. In an interview, "O(n) space"
+for the whole thing is fine. Mention w if asked to be exact.</p>
+
+<p><strong>Interview answer:</strong> "To total the trucks, I recurse: each depot returns its
+own trucks plus each sub-depot's total. To list names by level, I go floor by floor: write this
+floor's names and collect their sub-depots as the next floor, until a floor is empty. Both
+touch each depot once, so O(n)."</p>
+
+<h2>Drill 7: custom hook (<code>useDebounce</code>)</h2>
+
+<p><strong>Goal:</strong> move the Drill 2 debounce logic into a reusable hook.</p>
+<p><strong>Result:</strong> 4/4, built step by step with help.</p>
+
+<h3>The concept</h3>
+<ul>
+  <li>A <strong>hook</strong> is a function that gives a component a React feature: <code>useState</code> (state),
+      <code>useEffect</code> (run code after rendering), <code>useRef</code> (a box that survives renders).</li>
+  <li>A <strong>custom hook</strong> is your own <code>use...</code> function that bundles several of these.</li>
+  <li><strong>Component vs hook:</strong> a component returns <strong>UI</strong> (JSX). A hook returns
+      <strong>values or functions</strong>. The hook is the engine, and the component is the screen.</li>
+  <li><strong>Each call gets its own state.</strong> Hooks share <em>logic</em>, not <em>data</em>. Two
+      <code>SearchBox</code>es don't affect each other, unless the hook reads something outside the
+      component (a module variable, Context, a store).</li>
+  <li>Define hooks at the top level (like components). <strong>Call</strong> them inside components.</li>
+</ul>
+
+<h3>The code: Drill 2, moved into a function</h3>
+<pre><code>// text → value, term → debounced, 300 → delay
+function useDebounce&lt;T&gt;(value: T, delay: number): T {
+  const [debounced, setDebounced] = useState(value);   // 1. a place for the delayed copy
+
+  useEffect(() =&gt; {                                     // 2. the timer, in an effect
+    const timer = setTimeout(() =&gt; setDebounced(value), delay);
+    return () =&gt; clearTimeout(timer);                   // 3. cancel the old timer
+  }, [value, delay]);
+
+  return debounced;
+}
+
+const SearchBox = ({ value = '' }: { value?: string }) =&gt; {
+  const [text, setText] = useState(value);
+  const term = useDebounce(text, 300);
+  return (
+    &lt;div&gt;
+      &lt;input value={text} onChange={(ev) =&gt; setText(ev.target.value)} /&gt;
+      &lt;p&gt;{text !== term ? 'Searching...' : `Term: ${term}`}&lt;/p&gt;
+    &lt;/div&gt;
+  );
+};</code></pre>
+
+<h3>Who owns which argument</h3>
+<pre><code>useEffect(
+  () =&gt; {
+    const timer = setTimeout(
+      () =&gt; setDebounced(value),   // setTimeout 1st: what to run later (once)
+      delay                        // setTimeout 2nd: wait time in ms (1000 = 1 s)
+    );
+  },
+  [value, delay]                   // useEffect 2nd: re-run when these change
+);</code></pre>
+<p><code>setTimeout</code> returns an <strong>id number</strong>, not a function. Save it for <code>clearTimeout(id)</code>.</p>
+
+<h3>Mistakes and what they teach</h3>
+<ol>
+  <li><strong>Returning before the timer fires.</strong> A function returns <strong>right away</strong>.
+      To give a value "later", put it in <strong>state</strong>. The re-render makes the hook return the new value.</li>
+  <li><strong>A bare <code>setTimeout</code> in the hook body</strong> starts a new timer on every render.
+      Put it in <code>useEffect</code>.</li>
+  <li><strong>Clearing inside the timer's own callback</strong> does nothing. Clear the <strong>old</strong>
+      timer in the effect's cleanup.</li>
+  <li><strong><code>const [term, setTerm] = useDebounce(...)</code></strong>: the hook returns one value, not a pair.</li>
+  <li><strong><code>value | ''</code></strong> is bitwise OR (a number operator). Use <code>??</code> for "if missing".</li>
+  <li><strong>The optional prop:</strong> the <code>?</code> goes in the type (<code>{ value?: string }</code>), and the
+      default goes in the destructuring (<code>{ value = '' }</code>).</li>
+  <li><strong><code>&lt;T,&gt;</code> in <code>.tsx</code>:</strong> the comma stops <code>&lt;T&gt;</code> looking like JSX.
+      If Prettier strips it, use <code>function useDebounce&lt;T&gt;()</code> or <code>&lt;T extends unknown&gt;</code>.</li>
+</ol>
+
+<p><strong>Interview answer:</strong> "A custom hook is a function starting with <code>use</code> that bundles
+hooks so components can share logic. <code>useDebounce</code> keeps a delayed copy of a value in state.
+An effect starts a timer whenever the value changes, and its cleanup cancels the previous one, so only
+the last change goes through. Each component that calls it gets its own state."</p>
+
+<h2>Where I trip (patterns across Drills 1–7 + Mock 1)</h2>
+
+<p><strong>Note:</strong> some of these aren't habits you drill away. They're <strong>mindset
+shifts</strong>, a different way of picturing how the code runs. Each one is marked
+<strong>Mindset</strong> or <strong>Habit</strong>. A mindset needs the picture to "click" once;
+a habit needs repeating.</p>
+<p><strong>Approach (decided Thu 12/10):</strong> this isn't a one-day fix, and the goal isn't to
+rewire how I think. Stepping through code top to bottom is a strength. JavaScript just doesn't
+always run that way. So:</p>
+<ul>
+  <li><strong>Guardrail for Monday:</strong> at <code>await</code>, timers, and <code>set...</code>,
+      ask out loud: "Does this happen now, or later?"</li>
+  <li><strong>Longer term:</strong> whenever a mistake comes from one of these patterns, name it
+      and look at the picture behind it again. No forcing it; just repeated exposure, in case it
+      clicks.</li>
+</ul>
+
+<ol>
+  <li><strong>Things that happen "later"</strong> (the biggest one). <em>Mindset.</em>
+    <ul>
+      <li>Seen in: logging state right after setting it (Drill 3), <code>try</code> inside
+          <code>.then</code> (Drill 5), returning before a timer fires (Drill 7), and a <code>try</code>
+          in the effect plus a re-throw plus <code>setError(null)</code> in <code>finally</code>
+          (Mock 1, about 20 min lost).</li>
+      <li><strong>The picture to adopt:</strong> each render is a <strong>snapshot</strong>.
+          Code runs top to bottom <strong>right now</strong>, with the values of this snapshot.
+          Timers, fetches, and <code>set...</code> don't change this snapshot. Their result shows
+          up in a <strong>future render</strong>. A <code>try</code> only covers what happens
+          while it's running.</li>
+      <li><strong>Check out loud:</strong> "Does this happen now or later? Where's my
+          <code>await</code>? The <code>try</code>/<code>catch</code>/<code>finally</code> goes there."</li>
+    </ul>
+  </li>
+  <li><strong>Storing results instead of choices.</strong> <em>Mindset → becoming habit.</em>
+    <ul>
+      <li>Seen in: the filtered list (Drill 2), the sorted list (Drill 4). <strong>Fixed in
+          Mock 1</strong>: filter, then sort, from the full list, unprompted.</li>
+      <li><strong>The picture:</strong> UI = a function of state. State holds the
+          <strong>inputs</strong> (what the user picked, what the server sent). Everything you
+          can work out from them is computed on each render, not stored.</li>
+    </ul>
+  </li>
+  <li><strong>Which piece belongs to what.</strong> <em>Habit.</em>
+    <ul>
+      <li>Seen in: <code>delay</code> vs <code>[value, delay]</code>, <code>.then</code> vs
+          <code>.catch</code>, hiding vs removing a component, two <code>catch</code> blocks.</li>
+      <li><strong>Do:</strong> when stuck, label each argument and block out loud.</li>
+    </ul>
+  </li>
+  <li><strong>Interview flow.</strong> <em>Mindset.</em>
+    <ul>
+      <li>Seen in Mock 1: no clarifying questions, and sorting (an extra) built before row 5
+          (required).</li>
+      <li><strong>The picture:</strong> the interview is a <strong>collaboration with a
+          client</strong>, not a test. Ask 1–2 minutes of questions first. Ship every
+          requirement before any extra, the same as with a real ticket.</li>
+    </ul>
+  </li>
+  <li><strong>Smaller things.</strong> <em>Habit.</em> Read the spec closely ("per truck", one
+      dropdown, the default direction); JSX names (<code>colSpan</code>, <code>className</code>);
+      <code>|</code> vs <code>??</code>; <code>&lt;th&gt;</code> for headers; check
+      <code>.find()</code> results for <code>undefined</code>; typos.</li>
+</ol>
+<p>Strengths to lean on: design choices (column filter, the "caller sorts" rule), testing ideas,
+good "why" questions, and pushing through setbacks (the Mock 1 sign-out).</p>
+
+<h2>Mock 1: Fleet Panel (60 min)</h2>
+<p><strong>Result:</strong> all 6 required rows in about 61 min (pauses not counted), plus
+sorting as an extra. Code is saved in <code>practice/mock-1-fleet-panel.tsx</code> (the
+mid-mock version).</p>
+<h3>Spec</h3>
+<p>Load the fleet (with Loading), show the error + Try again, list the trucks, filter by status,
+click to select (bold + "Selected: id · status · speed"), Escape to clear. Extra: refresh every 5 s.</p>
+<h3>The final shape</h3>
+<pre><code>const getFleet = async () =&gt; {
+  setLoading(true);
+  setError(null);                     // reset BEFORE each try
+  try {
+    setFleet(await fakeFetchFleet());
+  } catch (e) {
+    setError(e instanceof Error ? e.message : 'Something went wrong');   // set, don't re-throw
+  } finally {
+    setLoading(false);                // only this; no setError(null) here
+  }
+};
+
+useEffect(() =&gt; {
+  getFleet();                         // no try/catch here: the effect can't wait
+  const onKeyDown = (e: KeyboardEvent) =&gt; { if (e.key === 'Escape') setSelectedTruck(null); };
+  window.addEventListener('keydown', onKeyDown);
+  return () =&gt; window.removeEventListener('keydown', onKeyDown);
+}, []);
+
+const filtered = statusFilter === 'all' ? fleet : fleet.filter((t) =&gt; t.status === statusFilter);
+const selected = fleet.find((t) =&gt; t.truckId === selectedTruck);   // may be undefined
+{selected &amp;&amp; &lt;p&gt;Selected: {selected.truckId} · {selected.status} · {selected.speed} mph&lt;/p&gt;}</code></pre>
+
+<h3>What went well</h3>
+<ul>
+  <li>All required rows inside the hour, despite a sign-out.</li>
+  <li>Filter state + derived list without being told.</li>
+  <li><code>e instanceof Error</code>, <code>&lt;keyof Truck&gt;</code>, <code>Truck['status']</code>, Escape with cleanup.</li>
+</ul>
+<h3>Things to fix</h3>
+<ol>
+  <li><strong>"Now or later" (mindset):</strong> a <code>try</code> in the effect can't catch an
+      un-awaited promise. A re-throw lands nowhere. <code>setError(null)</code> in <code>finally</code>
+      wipes the error, because <code>finally</code> also runs after <code>catch</code>.</li>
+  <li><strong>An effect can't be <code>async</code>:</strong> it must return nothing or a cleanup,
+      and an async function returns a promise.</li>
+  <li><strong>The cleanup is for unmounting</strong>, not for resetting loading/error.</li>
+  <li><strong>Untyped state:</strong> <code>useState([])</code> is <code>never[]</code>.
+      <code>useState(null)</code> only allows <code>null</code>. Give the type:
+      <code>useState&lt;Truck[]&gt;([])</code>.</li>
+  <li><strong>The interview flow (mindset):</strong> ask questions first; requirements before extras.</li>
+  <li><strong>Small:</strong> <code>&lt;th&gt;</code> in the header; remove <code>onClick={() =&gt; {}}</code>;
+      check <code>selected</code> for <code>undefined</code>.</li>
+</ol>
+<h3>Follow-up questions to think about</h3>
+<ul>
+  <li>Pick "moving" while an idle truck is selected. What should happen to the selection?</li>
+  <li>How would you add the 5-second refresh, and where does its cleanup go?</li>
+  <li>What's the Big-O of filter + sort here?</li>
+</ul>
+
 <h2>Open items</h2>
 
 <ul>
@@ -1169,13 +1527,31 @@ HackerRank has no MapLibre. They're kept as talking points.</p>
   <tr><td>Project</td><td>Connection state machine (<code>useReducer</code>)</td><td>Moved to Fri, after all drills and reviews</td></tr>
 </table>
 
-<p><strong>Next — Wed 12/9:</strong> recall recap, DS/A warm-up (trees: walk nested data, DFS / BFS), and a 30-minute drill: a custom hook from scratch. Project work is moved to Fri, after all the drills and reviews.</p>
+<p><strong>Wed 12/9:</strong> missed. Wed, Thu, and Fri run from Thu 12/10, in this order: recap → DS/A trees → custom hook drill → 60-min mock → DS/A mixed + JS fundamentals → final guide pass → additional learning (Context API, then Zustand; then the connection state machine).</p>
+
+<p><strong>Day 5 — Thu 12/10 (Wed–Fri combined): in progress.</strong></p>
+
+<table>
+  <tr><th>Part</th><th>What</th><th>Result</th></tr>
+  <tr><td>Recap</td><td>Promises, unmount vs CSS hide, XSS, state vs derived, props vs Context</td><td>Context explained as a "pipe, not a store"</td></tr>
+  <tr><td>DS/A</td><td>Trees: count trucks (DFS), names by level (BFS)</td><td>A learning session, with the concept taught before the code</td></tr>
+  <tr><td>Drill 7</td><td>Custom hook (<code>useDebounce</code>)</td><td>4/4, built step by step with help</td></tr>
+  <tr><td>Mock 1</td><td>Fleet Panel, 60 min</td><td>6/6 required in about 61 min, plus sorting; about 20 min lost to "now or later"</td></tr>
+  <tr><td>DS/A + JS</td><td>Mixed problem + JS fundamentals rapid-fire</td><td>To do</td></tr>
+  <tr><td>Guide</td><td>Final pass</td><td>To do</td></tr>
+  <tr><td>Learning</td><td>Context API, then Zustand</td><td>To do</td></tr>
+</table>
 
 <h2>Sources</h2>
 
-<p>All verified reachable when added (2026-12-03, 12-05, 12-06, 12-07, 12-08, 12-09).</p>
+<p>All verified reachable when added (2026-12-03, 12-05, 12-06, 12-07, 12-08, 12-09, 12-10).</p>
 
 <ul>
+  <li><a href="https://react.dev/learn/reusing-logic-with-custom-hooks">react.dev — Reusing Logic with Custom Hooks</a> — "Each call to a Hook is completely independent from every other call to the same Hook."</li>
+  <li><a href="https://www.typescriptlang.org/docs/handbook/2/generics.html">TypeScript Handbook — Generics</a> — a type variable captures "the type the user provides."</li>
+  <li><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/shift">MDN — <code>Array.prototype.shift()</code></a> — "shifts all values to the left by 1."</li>
+  <li><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/splice">MDN — <code>Array.prototype.splice()</code></a> — changes the array in place.</li>
+  <li><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/Nullish_coalescing">MDN — Nullish coalescing (<code>??</code>)</a> — the right side is used when the left is <code>null</code> or <code>undefined</code>.</li>
   <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/Node/textContent">MDN — <code>textContent</code></a></li>
   <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/Element/innerHTML">MDN — <code>innerHTML</code></a> — "probably the most common vector for cross-site scripting (XSS) attacks."</li>
   <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/Event/currentTarget">MDN — <code>Event.currentTarget</code></a> — "the element to which the event handler has been attached."</li>
