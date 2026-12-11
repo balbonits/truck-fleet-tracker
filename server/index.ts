@@ -1,4 +1,5 @@
 import { WebSocketServer, WebSocket } from 'ws';
+import { createServer } from 'node:http';
 import type { TruckPosition, TelemetryMessage } from '../src/types';
 
 const trucks: TruckPosition[] = [
@@ -7,10 +8,31 @@ const trucks: TruckPosition[] = [
     { truckId: 'truck-003', status: 'stopped', currentLocation: { lat: 41.88, lng: -87.63 }, heading: 270, speed: 0, ts: Date.now() },
 ];
 
-const wss = new WebSocketServer({ port: 8090 });   // start listening
+// setup endpoint
+const server = createServer((req, res) => {
+  if (req.method === 'GET' && req.url === '/fleet') {
+    if (Math.random() < 0.2) {
+      res.writeHead(500, { 'Access-Control-Allow-Origin': 'http://localhost:5173' });
+      res.end();
+      return;
+    }
+    res.writeHead(200, { 
+      'Content-Type': 'application/json',
+      'Access-Control-Allow-Origin': 'http://localhost:5173',
+    });
+    res.end(JSON.stringify(trucks));
+  } else {
+    res.writeHead(404);
+    res.end();
+  }
+});
 
-wss.on('connection', (socket) => {                  // someone connected
-  socket.send('connected to WS.')     // → send them a message
+const wss = new WebSocketServer({ server });   // use/listen to `server`
+server.listen(8090, () => console.log('listening on 8090'));
+
+wss.on('connection', (socket) => { // someone connected
+  console.log('client connected to WS...'); // server console.log    
+  socket.send(JSON.stringify({ type: 'connected to WS...' })); // → send them a message
   socket.on('close', () => { 
     console.log('disconnected to WS.');
   })  // → they left
