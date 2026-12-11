@@ -28,13 +28,15 @@
     }
   }
   * { box-sizing: border-box; }
+  /* One size to change everything: all other sizes are rem (relative to this). */
+  html { font-size: 24px; }
   body {
     margin: 0 auto;
     padding: 3rem 1.5rem 6rem;
-    max-width: 46rem;
+    max-width: 90vw;
     background: var(--bg);
     color: var(--fg);
-    font: 16px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    font: 1rem/2 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   }
   h1 { font-size: 1.9rem; line-height: 1.2; margin: 0 0 .4rem; letter-spacing: -.02em; }
   h2 {
@@ -46,13 +48,13 @@
   p, li { margin: .7rem 0; }
   code {
     background: var(--code-bg); padding: .12em .38em; border-radius: 4px;
-    font: 13.5px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+    font: .75rem/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
   }
   pre {
     background: var(--code-bg); padding: .9rem 1.1rem; border-radius: 7px;
     overflow-x: auto; border: 1px solid var(--rule);
   }
-  pre code { background: none; padding: 0; font-size: 13px; }
+  pre code { background: none; padding: 0; }
   .note {
     background: var(--warn-bg); border-left: 3px solid var(--warn-br);
     padding: .8rem 1.1rem; border-radius: 0 5px 5px 0; margin: 1.2rem 0;
@@ -60,21 +62,149 @@
   .note p:first-child { margin-top: 0; }
   .note p:last-child { margin-bottom: 0; }
   .line { color: var(--accent); font-weight: 600; }
-  table { border-collapse: collapse; width: 100%; margin: 1.2rem 0; font-size: 14.5px; }
+  table { border-collapse: collapse; width: 100%; margin: 1.2rem 0; font-size: .9rem; }
   th, td { text-align: left; padding: .55rem .7rem; border-bottom: 1px solid var(--rule); vertical-align: top; }
   th { color: var(--muted); font-weight: 600; }
-  td code { font-size: 12.5px; white-space: nowrap; }
+  td code { white-space: nowrap; }
   .q { font-weight: 600; margin-top: 1.4rem; }
   .a { color: var(--muted); }
-  footer { margin-top: 4rem; padding-top: 1.2rem; border-top: 1px solid var(--rule); color: var(--muted); font-size: 14px; }
+  footer { margin-top: 4rem; padding-top: 1.2rem; border-top: 1px solid var(--rule); color: var(--muted); font-size: .875rem; }
+  .font-picker {
+    position: fixed; top: .6rem; right: .6rem; z-index: 10;
+    background: var(--code-bg); border: 1px solid var(--rule); border-radius: 6px;
+    padding: .25rem .5rem; font-size: 16px; color: var(--fg);
+  }
+  .font-picker select { font-size: 16px; color: inherit; background: transparent; border: none; }
 </style>
 </head>
 <body>
+<label class="font-picker">Text size
+  <select id="font-size" aria-label="Text size">
+    <option value="16">Small</option>
+    <option value="20">Medium</option>
+    <option value="24">Large</option>
+    <option value="28">Larger</option>
+    <option value="32">Largest</option>
+  </select>
+</label>
+<script>
+  (() => {
+    const select = document.getElementById('font-size');
+    const apply = (px) => { document.documentElement.style.fontSize = px + 'px'; };
+    const saved = localStorage.getItem('guide-font-size') || '24';
+    select.value = saved;
+    apply(saved);
+    select.addEventListener('change', () => {
+      apply(select.value);
+      localStorage.setItem('guide-font-size', select.value);
+    });
+  })();
+</script>
 
 <h1>Fleet Tracker — Review Guide</h1>
 <p class="sub">Concepts covered while hand-coding this project. Re-read before the interview.</p>
 
-<h2>What this project is</h2>
+<details class="note"><summary><strong>Contents</strong></summary>
+<ul>
+<li><a href="#cheat-sheet">Monday cheat sheet</a></li>
+<li><a href="#what-this-project-is">What this project is</a></li>
+<li><a href="#the-interview">The interview</a></li>
+<li><a href="#architecture">Architecture</a></li>
+<li><a href="#typescript-return-types">TypeScript: return types</a></li>
+<li><a href="#react-useeffect-dependency-arrays">React: <code>useEffect</code> dependency arrays</a></li>
+<li><a href="#stale-closures-the-real-lesson-of-milestone-1">Stale closures — the real lesson of Milestone 1</a></li>
+<li><a href="#refs-vs-state">Refs vs state</a></li>
+<li><a href="#maplibre-notes">MapLibre notes</a></li>
+<li><a href="#data-driven-styling-maplibre-expressions">Data-driven styling (MapLibre expressions)</a></li>
+<li><a href="#useeffect-vs-uselayouteffect"><code>useEffect</code> vs <code>useLayoutEffect</code></a></li>
+<li><a href="#day-2-the-fleet-list">Day 2: the fleet list</a></li>
+<li><a href="#drill-1-fleet-list-from-a-blank-file">Drill 1: fleet list from a blank file</a></li>
+<li><a href="#ds-a-warm-up-1-maps-and-grouping">DS/A warm-up 1: Maps &amp; grouping</a></li>
+<li><a href="#drill-2-search-box-that-waits-debounce">Drill 2: search box that waits (debounce)</a></li>
+<li><a href="#drill-3-loading-data-loading-error-empty">Drill 3: loading data (loading / error / empty)</a></li>
+<li><a href="#ds-a-warm-up-2-sort-and-find-a-pair">DS/A warm-up 2: sort and find a pair</a></li>
+<li><a href="#drill-4-sortable-filterable-table">Drill 4: sortable / filterable table</a></li>
+<li><a href="#ds-a-warm-up-3-flatten">DS/A warm-up 3: flatten</a></li>
+<li><a href="#drill-5-polling-component">Drill 5: polling component</a></li>
+<li><a href="#drill-6-vanilla-js-react">Drill 6: vanilla JS → React</a></li>
+<li><a href="#promises-in-plain-words">Promises in plain words</a></li>
+<li><a href="#context-vs-zustand-redux">Context vs Zustand / Redux</a></li>
+<li><a href="#recall-answers-thu-12-10">Recall answers (Thu 12/10)</a></li>
+<li><a href="#recall-answers-fri-12-11">Recall answers (Fri 12/11)</a></li>
+<li><a href="#ds-a-warm-up-4-trees">DS/A warm-up 4: trees</a></li>
+<li><a href="#drill-7-custom-hook-usedebounce">Drill 7: custom hook (<code>useDebounce</code>)</a></li>
+<li><a href="#where-i-trip-patterns-across-drills-1-7-mock-1">Where I trip (patterns across Drills 1–7 + Mock 1)</a></li>
+<li><a href="#mock-1-fleet-panel-60-min">Mock 1: Fleet Panel (60 min)</a></li>
+<li><a href="#ds-a-5-mixed-stale-trucks">DS/A 5 (mixed): stale trucks</a></li>
+<li><a href="#js-fundamentals-rapid-fire-one-sentence-answers">JS fundamentals rapid-fire (one-sentence answers)</a></li>
+<li><a href="#open-items">Open items</a></li>
+<li><a href="#two-ways-to-listen-for-a-key-press">Two ways to listen for a key press</a></li>
+<li><a href="#recall-pointers">Recall pointers</a></li>
+<li><a href="#interview-talking-points">Interview talking points</a></li>
+<li><a href="#progress">Progress</a></li>
+<li><a href="#sources">Sources</a></li>
+</ul>
+</details>
+
+<div class="note">
+<h2 id="cheat-sheet" style="margin-top:0">Monday cheat sheet (read this first)</h2>
+
+<p><strong>Before coding (2 min):</strong> ask clarifying questions, then say the plan out loud.
+For example: "Table or list? What happens to the selection when the filter changes? What should
+an error look like? Do I need to style it?"</p>
+
+<p><strong>While coding:</strong></p>
+<ol>
+  <li><strong>Narrate.</strong> They score reasoning, not just the result.</li>
+  <li><strong>Requirements before extras.</strong> Like a real ticket.</li>
+  <li><strong>At every <code>await</code>, timer, or <code>set...</code>, ask: "Now or later?"</strong>
+      The <code>try</code>/<code>catch</code>/<code>finally</code> goes where the <code>await</code> is.</li>
+  <li><strong>State = what the user picked</strong> (and what the server sent). Lists are worked
+      out on every render: filter, then sort.</li>
+  <li><strong>Type empty state:</strong> <code>useState&lt;Truck[]&gt;([])</code> and
+      <code>useState&lt;string | null&gt;(null)</code>.</li>
+  <li><strong>Every timer or listener gets a cleanup.</strong></li>
+  <li><strong>Keys = stable ids.</strong> Never define a component inside another component.</li>
+  <li><strong>Accessibility:</strong> <code>&lt;button&gt;</code> for clickable things,
+      <code>&lt;th&gt;</code> for headers, <code>aria-current</code>/<code>aria-label</code>,
+      and don't rely on color alone.</li>
+</ol>
+
+<p><strong>The shapes you'll reuse:</strong></p>
+<pre><code>// Load with loading / error / retry
+const load = async () =&gt; {
+  setError(null); setLoading(true);
+  try { setData(await fetchX()); }
+  catch (e) { setError(e instanceof Error ? e.message : 'Something went wrong'); }
+  finally { setLoading(false); }
+};
+useEffect(() =&gt; { load(); }, []);
+
+// Timer with cleanup (debounce / polling)
+useEffect(() =&gt; {
+  const id = setTimeout(() =&gt; setTerm(text), 300);   // or setInterval(load, 2000)
+  return () =&gt; clearTimeout(id);                     // or clearInterval(id)
+}, [text]);
+
+// Window key listener
+useEffect(() =&gt; {
+  const onKey = (e: KeyboardEvent) =&gt; { if (e.key === 'Escape') setSelectedId(null); };
+  window.addEventListener('keydown', onKey);
+  return () =&gt; window.removeEventListener('keydown', onKey);
+}, []);
+
+// Derived list
+const shown = (filter === 'all' ? items : items.filter((i) =&gt; i.status === filter))
+  .toSorted((a, b) =&gt; a.name.localeCompare(b.name));
+const selected = items.find((i) =&gt; i.id === selectedId);   // may be undefined</code></pre>
+
+<p><strong>Big-O, in words:</strong> one pass = O(n). A sort = O(n log n). A loop inside a loop =
+O(n²). Removing from the front of an array (<code>shift</code>/<code>splice(0, 1)</code>) costs a
+pass each time. Space = the most held <strong>at one moment</strong>.</p>
+</div>
+
+
+<h2 id="what-this-project-is">What this project is</h2>
 
 <p>A real-time fleet tracking console. A WebSocket server streams truck telemetry at
 10&nbsp;Hz; a React client renders it on a MapLibre map.</p>
@@ -90,7 +220,7 @@ UX), non-sensitive subject matter.</p>
   <tr><td>Reduce operator cognitive burden</td><td>Selection, status clarity, connection health</td></tr>
 </table>
 
-<h2>The interview</h2>
+<h2 id="the-interview">The interview</h2>
 
 <ul>
   <li><strong>Monday, December 14, 2026, 12:30&ndash;1:30pm PT.</strong> Zoom, one engineer.</li>
@@ -102,7 +232,7 @@ UX), non-sensitive subject matter.</p>
       purpose to see if you ask questions.</li>
 </ul>
 
-<h2>Architecture</h2>
+<h2 id="architecture">Architecture</h2>
 
 <pre><code>server/index.ts        WebSocket server + telemetry simulator (Node, ws)
         │
@@ -122,7 +252,7 @@ src/components/FleetMap      imperative MapLibre instance in a ref
 wire format. That's why they live in the same repo — <code>tsc</code> enforces the contract on
 both ends, so the message shape can't drift.</p>
 
-<h2>TypeScript: return types</h2>
+<h2 id="typescript-return-types">TypeScript: return types</h2>
 
 <h3><code>void</code></h3>
 
@@ -180,7 +310,7 @@ before use:</p>
 <pre><code>const truck = getTruck(id);
 if (!truck) return;   // below this line, truck is Truck</code></pre>
 
-<h2>React: <code>useEffect</code> dependency arrays</h2>
+<h2 id="react-useeffect-dependency-arrays">React: <code>useEffect</code> dependency arrays</h2>
 
 <p>One rule — React compares this render's deps array against the previous render's:</p>
 
@@ -193,7 +323,7 @@ if (!truck) return;   // below this line, truck is Truck</code></pre>
 
 <p>"No array" isn't a special mode. It's the <em>absence</em> of a comparison.</p>
 
-<h2>Stale closures — the real lesson of Milestone 1</h2>
+<h2 id="stale-closures-the-real-lesson-of-milestone-1">Stale closures — the real lesson of Milestone 1</h2>
 
 <p>The map is created inside a <code>[]</code> effect so it's built once. But the click handler
 registered in there calls a prop:</p>
@@ -266,7 +396,7 @@ handlers, subscriptions.</p>
       place. It needs its own deps-free effect.</li>
 </ol>
 
-<h2>Refs vs state</h2>
+<h2 id="refs-vs-state">Refs vs state</h2>
 
 <table>
   <tr><th></th><th>Triggers re-render?</th><th>Use for</th></tr>
@@ -278,7 +408,7 @@ handlers, subscriptions.</p>
 the MapLibre instance, the latest callback. The map paints its own pixels — React must
 not re-render when it changes.</p>
 
-<h2>MapLibre notes</h2>
+<h2 id="maplibre-notes">MapLibre notes</h2>
 
 <ul>
   <li><strong>Layer-scoped events.</strong> <code>map.on('click', 'truck-pins', cb)</code> — the layer id as
@@ -294,7 +424,7 @@ not re-render when it changes.</p>
       <code>source.setData()</code>, not React. 10&nbsp;Hz × N trucks never touches the render cycle.</li>
 </ul>
 
-<h2>Data-driven styling (MapLibre expressions)</h2>
+<h2 id="data-driven-styling-maplibre-expressions">Data-driven styling (MapLibre expressions)</h2>
 
 <p>The naive way to highlight a selected truck is a second layer holding just that one
 feature. Don't. Use an <strong>expression</strong> and let the GPU decide per feature:</p>
@@ -338,7 +468,7 @@ accidental-correctness as the stale closure.</p>
 <code>queryRenderedFeatures</code> asks what was actually under that point, so the selection only
 clears on genuine empty space.</p>
 
-<h2><code>useEffect</code> vs <code>useLayoutEffect</code></h2>
+<h2 id="useeffect-vs-uselayouteffect"><code>useEffect</code> vs <code>useLayoutEffect</code></h2>
 
 <p>Came up while adding the Escape-to-deselect key listener. Both work for that. The
 facts:</p>
@@ -373,7 +503,7 @@ facts:</p>
 
 <p><strong>Decision made here:</strong> switched to <code>useEffect</code>.</p>
 
-<h2>Day 2: the fleet list</h2>
+<h2 id="day-2-the-fleet-list">Day 2: the fleet list</h2>
 
 <h3>Keys: use the id, not the index</h3>
 <pre><code>{sorted.map((entry) =&gt; &lt;li key={entry.truckId}&gt;...&lt;/li&gt;)}</code></pre>
@@ -458,7 +588,7 @@ No stale closure, no ref needed.</p>
   <li><code>aria-current={isSelected}</code> tells screen readers which row is selected.</li>
 </ul>
 
-<h2>Drill 1: fleet list from a blank file</h2>
+<h2 id="drill-1-fleet-list-from-a-blank-file">Drill 1: fleet list from a blank file</h2>
 
 <p>StackBlitz, no AI, no autocomplete. <strong>Result: 7 of 7.</strong></p>
 <ul>
@@ -484,7 +614,7 @@ No stale closure, no ref needed.</p>
       vague on purpose. Ask first.</li>
 </ol>
 
-<h2>DS/A warm-up 1: Maps &amp; grouping</h2>
+<h2 id="ds-a-warm-up-1-maps-and-grouping">DS/A warm-up 1: Maps &amp; grouping</h2>
 
 <p><strong>Goal:</strong> get the latest message of every truck. Then count how many trucks
 have each status.</p>
@@ -567,7 +697,7 @@ compares each next item against it.</p>
 <p><strong>Interview answer:</strong> "Each message gets looked at about twice, so if the list
 is 1,000 times bigger, the work is about 1,000 times bigger."</p>
 
-<h2>Drill 2: search box that waits (debounce)</h2>
+<h2 id="drill-2-search-box-that-waits-debounce">Drill 2: search box that waits (debounce)</h2>
 
 <p><strong>Goal:</strong> a search box that filters trucks, but only after you stop typing for
 300 ms.</p>
@@ -623,7 +753,7 @@ const found = searchTrucks(TRUCKS, term);</code></pre>
 An effect starts a 300 ms timer whenever the typed value changes, and its cleanup cancels the
 previous timer, so only the last one finishes and copies the typed value over."</p>
 
-<h2>Drill 3: loading data (loading / error / empty)</h2>
+<h2 id="drill-3-loading-data-loading-error-empty">Drill 3: loading data (loading / error / empty)</h2>
 
 <p><strong>Goal:</strong> load trucks from a fake server, and show the right message while it
 loads, if it fails, or if it's empty.</p>
@@ -688,7 +818,7 @@ render checks loading, then error with a retry button, then empty, then the list
 <p><strong>Later:</strong> React 19's <code>use()</code> can replace this with Suspense + an Error
 Boundary. Parked; see the Parking Lot in <code>AGENTS.md</code>.</p>
 
-<h2>DS/A warm-up 2: sort and find a pair</h2>
+<h2 id="ds-a-warm-up-2-sort-and-find-a-pair">DS/A warm-up 2: sort and find a pair</h2>
 
 <p><strong>Goal:</strong> sort packages by weight, and find two packages whose weights add up to
 a target.</p>
@@ -734,7 +864,7 @@ for (const pkg of packages) {
 <p><strong>Design choice (his):</strong> <code>findPair</code> takes <code>isSorted</code> and
 trusts the caller to sort ascending. Say that rule out loud, or comment it.</p>
 
-<h2>Drill 4: sortable / filterable table</h2>
+<h2 id="drill-4-sortable-filterable-table">Drill 4: sortable / filterable table</h2>
 
 <p><strong>Goal:</strong> show trucks in a table. Click a header to sort, click again to flip,
 and filter by status.</p>
@@ -789,7 +919,7 @@ const arrow = (key: keyof Truck) =&gt; key !== sortKey ? '' : sortDir === 'asc' 
 state, not the sorted list. Each render I filter the full list, then sort a copy with
 <code>toSorted</code>. Clicking the same header flips the direction; a new header starts
 ascending."</p>
-<h2>DS/A warm-up 3: flatten</h2>
+<h2 id="ds-a-warm-up-3-flatten">DS/A warm-up 3: flatten</h2>
 
 <p><strong>Goal:</strong> turn nested lists into one flat list.</p>
 
@@ -842,7 +972,7 @@ for any list, and an inner list is just another list. A helper is only for shari
 </ul>
 
 
-<h2>Drill 5: polling component</h2>
+<h2 id="drill-5-polling-component">Drill 5: polling component</h2>
 
 <p><strong>Goal:</strong> fetch truck speeds every 2 seconds, and stop cleanly when told to.</p>
 
@@ -917,7 +1047,7 @@ shows the data. It fetches once, then starts an interval, and the cleanup clears
 React runs that cleanup when I pause, because the dependency changes, and when the component
 unmounts. So hiding the board by removing it stops the requests. Hiding it with CSS wouldn't."</p>
 
-<h2>Drill 6: vanilla JS → React</h2>
+<h2 id="drill-6-vanilla-js-react">Drill 6: vanilla JS → React</h2>
 
 <p><strong>Goal:</strong> a clickable truck list with only DOM code, then the same list in React.</p>
 
@@ -977,7 +1107,7 @@ liEl.textContent = `${truckId} · ${status}`; // NOT innerHTML</code></pre>
 React I describe <em>what</em> it should look like for the current state, and React makes the
 changes."</p>
 
-<h2>Promises in plain words</h2>
+<h2 id="promises-in-plain-words">Promises in plain words</h2>
 <p>A Promise is a "<strong>I'll tell you later</strong>" value. It ends as <strong>success</strong>
 (resolve, with the data) or <strong>failure</strong> (reject, with an error).</p>
 <pre><code>// A. .then / .catch
@@ -999,7 +1129,7 @@ try {
 <code>try</code> + <code>await</code>. A <code>try</code> <em>inside</em> <code>.then</code> never
 runs on failure, because <code>.then</code> is skipped.</p>
 
-<h2>Context vs Zustand / Redux</h2>
+<h2 id="context-vs-zustand-redux">Context vs Zustand / Redux</h2>
 <p><strong>One sentence:</strong> "Context is a pipe that delivers a value to any depth, and every
 reader re-renders when it changes. Zustand and Redux are stores that hold the state and re-render
 only the components whose piece changed."</p>
@@ -1021,7 +1151,7 @@ only the components whose piece changed."</p>
       <code>useStore(s =&gt; s.theme)</code> re-renders only when <code>theme</code> changes.</li>
 </ul>
 
-<h2>Recall answers (Thu 12/10)</h2>
+<h2 id="recall-answers-thu-12-10">Recall answers (Thu 12/10)</h2>
 <ul>
   <li><strong>CSS hide vs unmount:</strong> <code>visibility: hidden</code> keeps it mounted, so the
       timer keeps running. <code>{show &amp;&amp; &lt;X /&gt;}</code> unmounts it, and the cleanup stops the timer.</li>
@@ -1032,7 +1162,26 @@ only the components whose piece changed."</p>
   <li><strong>Words:</strong> parent → child data is <strong>props</strong>. Context is the API above.</li>
 </ul>
 
-<h2>DS/A warm-up 4: trees</h2>
+<h2 id="recall-answers-fri-12-11">Recall answers (Fri 12/11)</h2>
+<ul>
+  <li><strong><code>finally</code> wiped the error:</strong> <code>finally</code> always runs last,
+      after <code>catch</code> too. So <code>setError(null)</code> there undoes what <code>catch</code>
+      just set. Reset the error at the <strong>start</strong> of the function instead.</li>
+  <li><strong>Why an effect can't be <code>async</code>:</strong> an <code>async</code> function
+      always returns a promise. React expects the effect to return <strong>nothing</strong> or a
+      <strong>cleanup function</strong>, and a promise is neither. Keep the effect normal, and
+      <em>call</em> an async function inside it:
+<pre><code>useEffect(() =&gt; {
+  getFleet();              // async function, called, not awaited
+  return () =&gt; { ... };    // cleanup still works
+}, []);</code></pre></li>
+  <li><strong><code>useState([])</code> is <code>never[]</code>:</strong> with an empty array,
+      TypeScript can't guess what goes in, so it decides nothing can. Fix:
+      <code>useState&lt;Truck[]&gt;([])</code>. The same goes for <code>useState(null)</code>, which only
+      allows <code>null</code>. Use <code>useState&lt;string | null&gt;(null)</code>.</li>
+</ul>
+
+<h2 id="ds-a-warm-up-4-trees">DS/A warm-up 4: trees</h2>
 
 <p><strong>Goal:</strong> walk a tree of depots. Count all the trucks, and list the names floor by floor.</p>
 
@@ -1135,7 +1284,7 @@ own trucks plus each sub-depot's total. To list names by level, I go floor by fl
 floor's names and collect their sub-depots as the next floor, until a floor is empty. Both
 touch each depot once, so O(n)."</p>
 
-<h2>Drill 7: custom hook (<code>useDebounce</code>)</h2>
+<h2 id="drill-7-custom-hook-usedebounce">Drill 7: custom hook (<code>useDebounce</code>)</h2>
 
 <p><strong>Goal:</strong> move the Drill 2 debounce logic into a reusable hook.</p>
 <p><strong>Result:</strong> 4/4, built step by step with help.</p>
@@ -1210,7 +1359,7 @@ hooks so components can share logic. <code>useDebounce</code> keeps a delayed co
 An effect starts a timer whenever the value changes, and its cleanup cancels the previous one, so only
 the last change goes through. Each component that calls it gets its own state."</p>
 
-<h2>Where I trip (patterns across Drills 1–7 + Mock 1)</h2>
+<h2 id="where-i-trip-patterns-across-drills-1-7-mock-1">Where I trip (patterns across Drills 1–7 + Mock 1)</h2>
 
 <p><strong>Note:</strong> some of these aren't habits you drill away. They're <strong>mindset
 shifts</strong>, a different way of picturing how the code runs. Each one is marked
@@ -1276,7 +1425,7 @@ always run that way. So:</p>
 <p>Strengths to lean on: design choices (column filter, the "caller sorts" rule), testing ideas,
 good "why" questions, and pushing through setbacks (the Mock 1 sign-out).</p>
 
-<h2>Mock 1: Fleet Panel (60 min)</h2>
+<h2 id="mock-1-fleet-panel-60-min">Mock 1: Fleet Panel (60 min)</h2>
 <p><strong>Result:</strong> all 6 required rows in about 61 min (pauses not counted), plus
 sorting as an extra. Code is saved in <code>practice/mock-1-fleet-panel.tsx</code> (the
 mid-mock version).</p>
@@ -1335,7 +1484,80 @@ const selected = fleet.find((t) =&gt; t.truckId === selectedTruck);   // may be 
   <li>What's the Big-O of filter + sort here?</li>
 </ul>
 
-<h2>Open items</h2>
+<h2 id="ds-a-5-mixed-stale-trucks">DS/A 5 (mixed): stale trucks</h2>
+<p><strong>StackBlitz:</strong> <code>dsa-5-stale-trucks</code>. <strong>Result:</strong> done, with two fixes.</p>
+<p><strong>Task:</strong> return the ids of trucks whose <strong>latest</strong> ping is more than
+30 s old (<code>age = NOW - latest</code>; stale if <code>age &gt; maxAge</code>), sorted by id.</p>
+<p><strong>A <code>Map</code></strong> is a lookup table: you store a value under a key and look it
+up later (like a coat check ticket). <code>set</code> (same key = replace), <code>get</code>
+(missing = <code>undefined</code>), <code>has</code>.</p>
+<pre><code>const latest = new Map&lt;string, number&gt;();
+for (const ping of pings) {
+  const current = latest.get(ping.truckId);
+  if (current === undefined || ping.time &gt; current) latest.set(ping.truckId, ping.time);  // keep the HIGHEST
+}
+const stale: string[] = [];
+for (const [truckId, time] of latest) if (now - time &gt; maxAge) stale.push(truckId);
+return stale.toSorted();</code></pre>
+<h3>Things fixed</h3>
+<ol>
+  <li><strong>"Latest" meant "last in the list".</strong> A plain <code>set</code> overwrites, so it
+      only worked because the data happened to be in order. Compare, and keep the bigger time.
+      <em>Thought-process pattern:</em> don't trust the order of data. Ask "what if this came in a
+      different order?"</li>
+  <li><strong>Return what was asked:</strong> ids (<code>.map</code>), sorted (<code>.toSorted()</code>).
+      The output was again sorted only by luck.</li>
+</ol>
+<h3>Big-O, step by step</h3>
+<p><strong>n</strong> = pings, <strong>t</strong> = unique trucks. Latest per truck: O(n). Build,
+filter, map: O(t) each. Sort: O(t log t). Add them up, drop the smaller pieces, and keep pieces with
+different letters: <strong>time O(n + t log t), space O(t)</strong>. Worst case (every ping is a
+different truck, t = n): O(n log n).</p>
+<p><strong>Say it:</strong> "One pass over the pings, then a sort over the trucks. The Map shrinks n
+pings down to t trucks."</p>
+
+<h2 id="js-fundamentals-rapid-fire-one-sentence-answers">JS fundamentals rapid-fire (one-sentence answers)</h2>
+<p>Result: 5 solid, 5 learned.</p>
+<ol>
+  <li><strong><code>let</code> / <code>const</code> / <code>var</code>:</strong> <code>var</code> is
+      function-scoped (it leaks out of <code>if</code>/<code>for</code> blocks), <code>let</code> and
+      <code>const</code> are block-scoped, and <code>const</code> can't be reassigned, though its object
+      contents can still change.</li>
+  <li><strong><code>==</code> vs <code>===</code>:</strong> <code>===</code> compares value and type
+      with no conversion, so always use it (except <code>x == null</code> to catch both
+      <code>null</code> and <code>undefined</code>).</li>
+  <li><strong><code>setTimeout(fn, 0)</code> order:</strong> it prints A, C, B, because a timer runs
+      only <em>after</em> the current code finishes, even with 0 ms.</li>
+  <li><strong>Spread copy <code>{ ...truck }</code>:</strong> it's a <strong>shallow</strong> copy, so
+      nested objects like <code>location</code> are shared, and changing one changes both. Use
+      <code>structuredClone()</code> for a deep copy.</li>
+  <li><strong><code>map</code> vs <code>forEach</code>:</strong> <code>map</code> returns a new array
+      built from your function's return values; <code>forEach</code> returns nothing and is for side
+      effects.</li>
+  <li><strong><code>typeof null</code>:</strong> it returns <code>'object'</code>, an old bug kept for
+      compatibility, so check with <code>x === null</code>.</li>
+  <li><strong>Closure:</strong> a function that remembers the variables from where it was created,
+      even after that code has finished. The Day 1 stale map handler was one.</li>
+  <li><strong>Falsy values:</strong> <code>false</code>, <code>0</code>, <code>-0</code>,
+      <code>0n</code>, <code>''</code>, <code>null</code>, <code>undefined</code>, <code>NaN</code>.
+      Everything else is truthy, including <code>[]</code> and <code>{}</code>.</li>
+  <li><strong><code>Promise.all</code>:</strong> it fails as soon as any one promise fails, with that
+      error. Use <code>Promise.allSettled</code> to get every outcome.</li>
+  <li><strong>Arrow vs <code>function</code>:</strong> an arrow function has no <code>this</code> of
+      its own, so it uses the <code>this</code> from where it was written. It also can't be used
+      with <code>new</code>.</li>
+</ol>
+<pre><code>// closure example
+const makeCounter = () =&gt; { let count = 0; return () =&gt; ++count; };
+const next = makeCounter(); next(); // 1
+next();                     // 2
+
+// shallow copy
+truck ──┐
+        ├──▶ location { lat, lng }   ← one shared object
+copy ───┘</code></pre>
+
+<h2 id="open-items">Open items</h2>
 
 <ul>
   <li><strong><code>feature.properties</code> is <code>any</code>.</strong> MapLibre types it
@@ -1355,7 +1577,7 @@ const selected = fleet.find((t) =&gt; t.truckId === selectedTruck);   // may be 
       unconditionally; one slow client buffers unboundedly.</li>
 </ul>
 
-<h2>Two ways to listen for a key press</h2>
+<h2 id="two-ways-to-listen-for-a-key-press">Two ways to listen for a key press</h2>
 
 <p class="note"><strong>Revisit later.</strong> This explanation was confusing the first time
 (Day 3). Come back to it with a simpler walkthrough.</p>
@@ -1392,7 +1614,7 @@ useEffect(() =&gt; {
       <code>&lt;main&gt;</code> can catch Escape pressed on a list row.</li>
 </ul>
 
-<h2>Recall pointers</h2>
+<h2 id="recall-pointers">Recall pointers</h2>
 
 <p>From the Day 3 recap. The <strong>pointer</strong> is a reminder to think from, not to
 memorize. The <strong>interview answer</strong> is one sentence you could say out loud.</p>
@@ -1450,7 +1672,7 @@ render. <code>[a]</code>: after the first render, then whenever <code>a</code> c
 runs before each re-run and when the component goes away.</p>
 <p><strong>Interview answer:</strong> "No list: it runs after every update. Empty list: it runs once, at the start. A list with values: it runs at the start, then again whenever one of those values changes. The cleanup runs before each re-run and when the component goes away."</p>
 
-<h2>Interview talking points</h2>
+<h2 id="interview-talking-points">Interview talking points</h2>
 
 <p class="q">Why is the map in a ref instead of state?</p>
 <p class="a">It renders to its own canvas. Putting it in state would trigger React
@@ -1473,7 +1695,7 @@ holding the latest handler.</p>
 <p class="a">Same engineering problem — high-frequency positional telemetry on a map —
 without reasoning about sensitive mission data on a personal machine.</p>
 
-<h2>Progress</h2>
+<h2 id="progress">Progress</h2>
 
 <p><strong>Day 1 — Milestone 1: map selection.</strong> Complete.</p>
 
@@ -1537,16 +1759,24 @@ HackerRank has no MapLibre. They're kept as talking points.</p>
   <tr><td>DS/A</td><td>Trees: count trucks (DFS), names by level (BFS)</td><td>A learning session, with the concept taught before the code</td></tr>
   <tr><td>Drill 7</td><td>Custom hook (<code>useDebounce</code>)</td><td>4/4, built step by step with help</td></tr>
   <tr><td>Mock 1</td><td>Fleet Panel, 60 min</td><td>6/6 required in about 61 min, plus sorting; about 20 min lost to "now or later"</td></tr>
-  <tr><td>DS/A + JS</td><td>Mixed problem + JS fundamentals rapid-fire</td><td>To do</td></tr>
-  <tr><td>Guide</td><td>Final pass</td><td>To do</td></tr>
+  <tr><td>DS/A + JS</td><td>Stale trucks (Map + sort) + 10 JS questions</td><td>Done; JS 5 solid, 5 learned</td></tr>
+  <tr><td>Guide</td><td>Final pass: contents + Monday cheat sheet</td><td>Done (his read-through pending)</td></tr>
   <tr><td>Learning</td><td>Context API, then Zustand</td><td>To do</td></tr>
 </table>
 
-<h2>Sources</h2>
+<h2 id="sources">Sources</h2>
 
-<p>All verified reachable when added (2026-12-03, 12-05, 12-06, 12-07, 12-08, 12-09, 12-10).</p>
+<p>All verified reachable when added (2026-12-03, 12-05, 12-06, 12-07, 12-08, 12-09, 12-10, 12-11).</p>
 
 <ul>
+  <li><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Closures">MDN — Closures</a> — "a closure gives a function access to its outer scope."</li>
+  <li><a href="https://developer.mozilla.org/en-US/docs/Glossary/Falsy">MDN — Falsy</a> — the full list of falsy values.</li>
+  <li><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Promise/all">MDN — <code>Promise.all()</code></a> — "rejects when any of the input's promises rejects."</li>
+  <li><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Promise/allSettled">MDN — <code>Promise.allSettled()</code></a> — describes "the outcome of each promise."</li>
+  <li><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Functions/Arrow_functions">MDN — Arrow functions</a> — "they do not have their own <code>this</code>."</li>
+  <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/Window/structuredClone">MDN — <code>structuredClone()</code></a> — "creates a deep clone."</li>
+  <li><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/typeof">MDN — <code>typeof</code></a> — <code>typeof null === "object"</code>.</li>
+  <li><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Statements/var">MDN — <code>var</code></a> — "function-scoped or globally-scoped."</li>
   <li><a href="https://react.dev/learn/reusing-logic-with-custom-hooks">react.dev — Reusing Logic with Custom Hooks</a> — "Each call to a Hook is completely independent from every other call to the same Hook."</li>
   <li><a href="https://www.typescriptlang.org/docs/handbook/2/generics.html">TypeScript Handbook — Generics</a> — a type variable captures "the type the user provides."</li>
   <li><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/shift">MDN — <code>Array.prototype.shift()</code></a> — "shifts all values to the left by 1."</li>

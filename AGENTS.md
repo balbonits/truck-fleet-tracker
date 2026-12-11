@@ -159,8 +159,9 @@ browser editor, and always end with stating the time and space cost in plain wor
   there is time.
 - Thu 12/10 done so far: recap (Promises, Context explained as a "pipe, not a store"), DS/A
   trees (a learning session; he should re-try `namesByLevel` from the idea). **Next:**
-  Drill 7 custom hook — done (4/4, step by step). Mock 1 done (6/6 in ~61 min). **Next:** DS/A mixed + JS
-  fundamentals rapid-fire.
+  Drill 7 custom hook — done (4/4, step by step). Mock 1 done (6/6 in ~61 min).
+- Fri 12/11: recap, DS/A stale trucks, JS rapid-fire (5 solid / 5 learned) done. **Next:**
+  final guide pass → Context, then Zustand → project work.
 - **His stance on the mindset items (Thu 12/10):** not a one-day fix, and he may not want
   to rewire how he thinks. Don't push a paradigm shift, but **do bring it up**: whenever a
   mistake comes from *any* thought-process pattern (now vs later, results vs choices,
