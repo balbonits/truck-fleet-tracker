@@ -137,6 +137,7 @@
 <li><a href="#mock-1-fleet-panel-60-min">Mock 1: Fleet Panel (60 min)</a></li>
 <li><a href="#ds-a-5-mixed-stale-trucks">DS/A 5 (mixed): stale trucks</a></li>
 <li><a href="#js-fundamentals-rapid-fire-one-sentence-answers">JS fundamentals rapid-fire (one-sentence answers)</a></li>
+<li><a href="#project-rebuild-fri-12-11">Project rebuild (Fri 12/11): server + Feature 1</a></li>
 <li><a href="#open-items">Open items</a></li>
 <li><a href="#two-ways-to-listen-for-a-key-press">Two ways to listen for a key press</a></li>
 <li><a href="#recall-pointers">Recall pointers</a></li>
@@ -1557,6 +1558,76 @@ truck ──┐
         ├──▶ location { lat, lng }   ← one shared object
 copy ───┘</code></pre>
 
+<h2 id="project-rebuild-fri-12-11">Project rebuild (Fri 12/11): server + Feature 1</h2>
+
+<p>Wiped <code>src/components</code>, <code>src/hooks</code> and <code>server/index.ts</code>, then rebuilt by hand.</p>
+
+<h3>The server (<code>server/index.ts</code>)</h3>
+<ul>
+  <li><strong>HTTP vs WebSocket:</strong> HTTP is mail (ask once, answer once). A WebSocket is a phone call
+      (connect once, line stays open, the server can talk any time).</li>
+  <li><strong>One port, two jobs:</strong> a plain <code>createServer</code> answers <code>GET /fleet</code>;
+      <code>new WebSocketServer({ server })</code> shares it for <code>ws://</code>.</li>
+  <li><strong>Broadcast:</strong> every 100 ms, move the trucks, <code>JSON.stringify</code> one message, send to each
+      client in <code>wss.clients</code> whose <code>readyState === WebSocket.OPEN</code>.</li>
+  <li><strong>Every message is JSON</strong>, including the hello, so the client can always <code>JSON.parse</code> and check <code>type</code>.</li>
+  <li><strong>CORS:</strong> 5173 and 8090 are different sites to the browser. <code>Access-Control-Allow-Origin: http://localhost:5173</code>
+      lets the app read the answer. Naming one origin is safer than <code>*</code>.</li>
+  <li>Stopped trucks still get a fresh <code>ts</code> every tick: they still "ping", so they won't look stale.</li>
+</ul>
+
+<h3>Feature 1: load with loading / error / Try again</h3>
+<ul>
+  <li><strong><code>fetch</code> doesn't throw on 500.</strong> It only rejects on network failure. Check
+      <code>res.ok</code> and throw yourself.</li>
+  <li><strong>Env vars:</strong> <code>import.meta.env.VITE_FLEET_API_URL ?? 'http://localhost:8090'</code>. Restart
+      <code>npm run dev</code> after changing <code>.env</code>. <strong><code>VITE_*</code> values ship to the browser — never secrets.</strong></li>
+  <li><strong><code>catch (e)</code>:</strong> anything can be thrown, so <code>e</code> is <code>unknown</code>:
+      <code>e instanceof Error ? e.message : 'Something went wrong'</code>.</li>
+  <li><strong>Start <code>loading</code> as <code>true</code></strong> — you know you're about to fetch, so the first render should already say Loading.</li>
+</ul>
+
+<p><strong>The lint rule <code>react-hooks/set-state-in-effect</code>:</strong> it flags an effect that calls a
+function which sets state, even if the sets happen after an <code>await</code> (it doesn't look inside the function).
+Setting state inside a <strong>callback</strong> (<code>.then</code>, <code>onmessage</code>) is fine. The shape that passes:</p>
+
+<pre><code>const [attempt, setAttempt] = useState(0);
+
+useEffect(() =&gt; {
+  let ignore = false;
+  fetchFleet()
+    .then((data) =&gt; { if (!ignore) { setFleet(data); setError(null); } })
+    .catch((e) =&gt; { if (!ignore) setError(e instanceof Error ? e.message : 'Something went wrong'); })
+    .finally(() =&gt; { if (!ignore) setLoading(false); });
+  return () =&gt; { ignore = true; };
+}, [attempt]);                       // a new attempt re-runs the effect
+
+const retry = () =&gt; { setError(null); setLoading(true); setAttempt((n) =&gt; n + 1); };  // clicks may set state</code></pre>
+
+<ul>
+  <li><strong><code>ignore</code>:</strong> if the component unmounts, or Try again fires before the old answer arrives,
+      the old answer is thrown away instead of overwriting newer state. Interview line: "I guard against stale responses."</li>
+  <li><strong>The bug I hit:</strong> deps were <code>[]</code>, so Try again bumped <code>attempt</code> but nothing re-fetched —
+      stuck on Loading forever. The "<code>attempt</code> is never read" warning was pointing right at it.</li>
+  <li><strong><code>onClick={retry}</code>, not <code>retry()</code>:</strong> hand React the function for later, don't call it now.</li>
+  <li><strong>Early returns</strong> (<code>if (loading) return ...</code>) read better than nested ternaries.</li>
+  <li><strong>Later:</strong> rebuild this with React 19 <code>use(promise)</code> + <code>&lt;Suspense&gt;</code> + an error boundary, and compare.</li>
+</ul>
+
+<h3>StrictMode runs effects twice (dev only)</h3>
+<pre><code>1. run effect   → socket #1 starts connecting
+2. run cleanup  → ws.close() on socket #1   (React calls YOUR cleanup)
+3. run effect   → socket #2 connects, gets the hello</code></pre>
+<ul>
+  <li>That's why there's <strong>one</strong> hello plus a yellow "closed before the connection is established" warning,
+      and two <code>GET /fleet</code> requests. Harmless when the cleanup is right.</li>
+  <li><strong>On purpose, documented, dev only.</strong> It exposes missing cleanups. Production runs each effect once.</li>
+  <li><strong>Analytics:</strong> dev double-logs are expected; check analytics on staging/production, or skip sending in dev
+      (<code>if (import.meta.env.PROD) track(...)</code>).</li>
+  <li><strong>Interview point:</strong> effects can still re-run in production (remounts, deps changing). Fire user actions
+      from <strong>event handlers</strong>; make effects safe to repeat (cleanup, <code>ignore</code>).</li>
+</ul>
+
 <h2 id="open-items">Open items</h2>
 
 <ul>
@@ -1769,6 +1840,12 @@ HackerRank has no MapLibre. They're kept as talking points.</p>
 <p>All verified reachable when added (2026-12-03, 12-05, 12-06, 12-07, 12-08, 12-09, 12-10, 12-11).</p>
 
 <ul>
+  <li><a href="https://react.dev/reference/react/StrictMode">react.dev — &lt;StrictMode&gt;</a> — "one extra setup+cleanup cycle in development for every Effect."</li>
+  <li><a href="https://react.dev/learn/synchronizing-with-effects#sending-analytics">react.dev — Synchronizing with Effects: Sending analytics</a> — dev double-logs are expected; production has none.</li>
+  <li><a href="https://react.dev/learn/synchronizing-with-effects#fetching-data">react.dev — Synchronizing with Effects: Fetching data</a> — the <code>let ignore = false</code> pattern; cleanup should "either abort the fetch or ignore its result."</li>
+  <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/Window/fetch">MDN — <code>fetch()</code></a> — "does not reject if the server responds with HTTP status codes that indicate errors."</li>
+  <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/Response/ok">MDN — <code>Response.ok</code></a> — true when status is 200–299.</li>
+  <li><a href="https://vite.dev/guide/env-and-mode">Vite — Env Variables and Modes</a> — <code>VITE_*</code> vars are exposed to client code; no secrets.</li>
   <li><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Closures">MDN — Closures</a> — "a closure gives a function access to its outer scope."</li>
   <li><a href="https://developer.mozilla.org/en-US/docs/Glossary/Falsy">MDN — Falsy</a> — the full list of falsy values.</li>
   <li><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Promise/all">MDN — <code>Promise.all()</code></a> — "rejects when any of the input's promises rejects."</li>
