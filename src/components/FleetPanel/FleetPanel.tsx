@@ -1,6 +1,7 @@
 import { useEffect, useState, useId } from "react";
 import { type TruckStatus, type TelemetryMessage, type TruckPosition } from "../../types";
 import { fetchFleet } from "../../lib/api";
+import TruckDetails from "../TruckDetails/TruckDetails";
 const STREAM_URL = import.meta.env.VITE_FLEET_STREAM_URL ?? 'ws://localhost:8090';
 
 type SortKey = 'truckId' | 'status' | 'speed' | 'heading';
@@ -66,8 +67,10 @@ export const FleetPanel = () => {
         if (e.key === 'Escape') setSelectedTruckId(null);
     };
 
+
     const shown = statusFilter === 'all' ? fleet : fleet.filter(truck => truck.status === statusFilter);
     const sorted = shown.toSorted((a, b) => compare(a[sortBy], b[sortBy]));
+    const selected = fleet.find((truck) => truck.truckId === selectedTruckId);
 
     if (loading) return <p>loading...</p>;
     if (error) return <p>{error}<br /><button onClick={retry}>Try again</button></p>;
@@ -100,6 +103,6 @@ export const FleetPanel = () => {
                         </button>
                 </li>)}
             </ul>}
-        <p>Selected: {selectedTruckId ?? 'None.'}</p>
+        {selected && <TruckDetails truck={selected} />}
     </div>
 };
