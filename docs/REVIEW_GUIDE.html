@@ -140,6 +140,7 @@
 <li><a href="#project-rebuild-fri-12-11">Project rebuild (Fri 12/11): server + Feature 1</a></li>
 <li><a href="#project-features-2-3-6">Project: Features 2, 3, 6</a></li>
 <li><a href="#context-providers-and-hocs">Context, Providers, and why hooks replaced HOCs</a></li>
+<li><a href="#big-live-data">Big live data (the drone question)</a></li>
 <li><a href="#open-items">Open items</a></li>
 <li><a href="#two-ways-to-listen-for-a-key-press">Two ways to listen for a key press</a></li>
 <li><a href="#recall-pointers">Recall pointers</a></li>
@@ -1769,6 +1770,39 @@ hell in DevTools; hard to type ("these props minus the injected ones").</p>
 </ol>
 <p><strong>One breath:</strong> "A hook is a function call inside the component, so you see the data source, you name the result,
 and TypeScript infers the type. A HOC hides all three behind a wrapper."</p>
+
+<h2 id="big-live-data">Big live data: "How would you handle a massive amount of drone data changing every second?"</h2>
+
+<p><strong>0. Ask first:</strong> how many (1k or 100k)? How often do they update? What does the user see (map, list, detail)? How fresh must it be?</p>
+<ol>
+  <li><strong>Transport — push, send only changes:</strong> WebSocket; <strong>deltas</strong>, not full snapshots; at huge scale a binary format (protobuf) and server-side aggregation/throttling.</li>
+  <li><strong>Ingest — off the render path:</strong> buffer messages and apply them <strong>once per frame</strong> (<code>requestAnimationFrame</code>): 100 messages → 1 render. Heavy parsing in a <strong>Web Worker</strong>.</li>
+  <li><strong>Store — normalized, outside React:</strong> lookup tables <strong>by id</strong> (O(1)), flat not nested; <strong>merge</strong> updates so unchanged items keep the same object; a store with <strong>selectors</strong> (Zustand / <code>useSyncExternalStore</code>) so each component re-renders only for its slice.</li>
+  <li><strong>Render — only what's needed:</strong> <strong>virtualize</strong> lists (~30 visible rows); draw the map on the <strong>GPU</strong> (WebGL layer, MapLibre <code>setData</code>), not one React component per drone; throttle text humans can't read that fast.</li>
+  <li><strong>Trust — bad and missing data:</strong> timestamp per item, <strong>dim stale ones</strong>; connection status; <strong>reconnect with backoff</strong> and <strong>re-fetch a snapshot</strong> after reconnecting; validate messages at the boundary (type guards).</li>
+  <li><strong>Measure:</strong> React Profiler, Performance tab, a 16 ms frame budget (60 fps).</li>
+</ol>
+<p><strong>One breath:</strong> "Push deltas over a WebSocket, batch them per animation frame, store them normalized by id in a store with
+selectors so only affected components re-render, virtualize lists, draw the map on the GPU, and handle staleness and reconnects."</p>
+
+<h3>Getting one item out of a huge collection</h3>
+<ul>
+  <li><strong>Find:</strong> <code>trucksById[id]</code> (O(1)) instead of <code>fleet.find(...)</code> (O(n)).</li>
+  <li><strong>Nested data:</strong> normalize — <code>trucks</code>, <code>trips</code>, <code>stops</code> as separate tables linked by ids (Redux Toolkit <code>createEntityAdapter</code>).</li>
+  <li><strong>Re-renders:</strong> <code>useFleetStore((s) =&gt; s.trucksById[id])</code> — same object (<code>===</code>) means no re-render.</li>
+  <li><strong>The trap:</strong> parsing a full snapshot every tick makes <em>all-new</em> objects, so every selector fires anyway. Fix with server deltas or a client-side merge.</li>
+  <li><strong>Context can't do this:</strong> every reader re-renders when the value changes. A provider or custom hook can derive a slice
+      (<code>useSelectedTruck</code>, <code>useTruck(id)</code>) but can't stop the re-render. Context for shared, rarely-changing values; a store with selectors for big, fast data.</li>
+</ul>
+
+<h3>Naming contexts</h3>
+<ul>
+  <li>One domain name → <code>XContext</code>, <code>XProvider</code>, <code>useX</code> (hook drops "Context"). Name it after the data, not who uses it; avoid <code>AppContext</code>/<code>GlobalContext</code>.</li>
+  <li>Split fast/slow: <code>FleetDataContext</code> + <code>FleetStatusContext</code>, both filled by one <code>FleetProvider</code>; hooks <code>useFleetData()</code> / <code>useFleetStatus()</code>.</li>
+  <li>A provider can read another context if it sits inside that provider (order matters). React 19: <code>&lt;XContext value={...}&gt;</code> works as the provider.</li>
+  <li><strong>Why the names:</strong> "context" = the surroundings a component sits in (nearest provider above wins); "provider" = the one who supplies it (old partner: <code>Consumer</code>, replaced by <code>useContext</code>).</li>
+  <li><strong>Hook params:</strong> input that is shared app state comes from context (no param, <code>useSelectedTruck()</code>); input the caller chooses is a param (<code>useTruck(id)</code>).</li>
+</ul>
 
 <h2 id="open-items">Open items</h2>
 

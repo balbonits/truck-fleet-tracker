@@ -172,6 +172,15 @@ browser editor, and always end with stating the time and space cost in plain wor
   `compare` helper at his request, he was tired). **Next:** Feature 4 search (`useDebounce`
   in `src/hooks/`), 5 map + selection, 6 Context then Zustand, 7 stale trucks, 8 connection
   state machine. Later: rebuild Feature 1 with React 19 `use` + Suspense to compare.
+- **Sat/Sun 12/12–13:** Feature 6 steps 1–2 done (select + Escape via `onKeyDown`, `TruckDetails`
+  via props). Step 4 Context: `src/context/SelectionContext.tsx` typed and correct; still to do:
+  split the file for the `react-refresh/only-export-components` lint, wire `SelectionProvider` into
+  `App`, add a `Header` sibling that reads/clears the selection, then swap to Zustand.
+- **Project roadmap ("nationwide fleet" = the drone-scale interview question, his idea 12/13):**
+  after Context: (1) Zustand for the fleet, trucks by id + selectors; (2) `TRUCK_COUNT` env on the
+  server (~20k), measure it struggle; (3) batch per `requestAnimationFrame`, then server deltas +
+  client merge (stable refs); (4) MapLibre GPU layer + virtualized list; plus stale dimming,
+  connection status/reconnect/re-sync. Goal: a measured before/after story ("20k trucks, 60 fps").
 - **His stance on the mindset items (Thu 12/10):** not a one-day fix, and he may not want
   to rewire how he thinks. Don't push a paradigm shift, but **do bring it up**: whenever a
   mistake comes from *any* thought-process pattern (now vs later, results vs choices,
