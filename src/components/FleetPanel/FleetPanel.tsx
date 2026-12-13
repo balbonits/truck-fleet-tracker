@@ -20,6 +20,7 @@ export const FleetPanel = () => {
     const filterId = useId();
     const sortId = useId();
     const [sortBy, setSortBy] = useState<SortKey>('truckId');
+    const [selectedTruckId,setSelectedTruckId] = useState<string | null>(null);
 
     const retry = () => {
         setError(null);
@@ -58,16 +59,19 @@ export const FleetPanel = () => {
                 setFleet(result.positions);
             }
         };
-
-        return() => ws.close();
+        return () => ws.close();
     }, []);
+    
+    const keyDownHandler = (e: React.KeyboardEvent<HTMLDivElement>) => {
+        if (e.key === 'Escape') setSelectedTruckId(null);
+    };
 
     const shown = statusFilter === 'all' ? fleet : fleet.filter(truck => truck.status === statusFilter);
     const sorted = shown.toSorted((a, b) => compare(a[sortBy], b[sortBy]));
 
     if (loading) return <p>loading...</p>;
     if (error) return <p>{error}<br /><button onClick={retry}>Try again</button></p>;
-    return <div>
+    return <div onKeyDown={(e) => keyDownHandler(e)}>
         <span>
             <label htmlFor={filterId}>Status: </label>
             <select id={filterId} onChange={(ev) => setStatusFilter(ev.target.value as TruckStatus | 'all')} value={statusFilter}>
@@ -90,9 +94,12 @@ export const FleetPanel = () => {
         {sorted.length === 0 
             ? <p>No Trucks</p> 
             : <ul>
-                {sorted.map(({truckId, status, speed, currentLocation}) => <li key={truckId}>
-                        {truckId} · {status} · {speed} mph · {currentLocation.lat.toFixed(4)}
+                {sorted.map(({truckId, status, speed, currentLocation}) => <li key={truckId} >
+                        <button onClick={() => setSelectedTruckId(truckId)} aria-current={selectedTruckId === truckId}>
+                            {truckId} · {status} · {speed} mph · {currentLocation.lat.toFixed(4)}
+                        </button>
                 </li>)}
             </ul>}
+        <p>Selected: {selectedTruckId ?? 'None.'}</p>
     </div>
 };
