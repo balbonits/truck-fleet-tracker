@@ -33,6 +33,8 @@ chosen to keep the domain non-sensitive. Keep truck naming in the code.
   instructions must be direct: short sentences, one idea per line, common words, no
   idioms. For tasks, state the goal in one plain sentence first, then show a small
   input → output example worked by hand.
+- **Update the guide after every completed step or feature**, without being asked: what was
+  built, the lessons, and the bugs hit, with verified source links. Don't wait for "add to notes".
 - **Every step names its files.** First line of each step: **Files:** the exact path(s) to
   create or change, e.g. "Files: `server/index.ts` (change)". Never leave him guessing.
 - **Name every StackBlitz project.** All StackBlitz projects show up as "Vitejs - Vite

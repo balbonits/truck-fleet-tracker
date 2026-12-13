@@ -138,6 +138,8 @@
 <li><a href="#ds-a-5-mixed-stale-trucks">DS/A 5 (mixed): stale trucks</a></li>
 <li><a href="#js-fundamentals-rapid-fire-one-sentence-answers">JS fundamentals rapid-fire (one-sentence answers)</a></li>
 <li><a href="#project-rebuild-fri-12-11">Project rebuild (Fri 12/11): server + Feature 1</a></li>
+<li><a href="#project-features-2-3-6">Project: Features 2, 3, 6</a></li>
+<li><a href="#context-providers-and-hocs">Context, Providers, and why hooks replaced HOCs</a></li>
 <li><a href="#open-items">Open items</a></li>
 <li><a href="#two-ways-to-listen-for-a-key-press">Two ways to listen for a key press</a></li>
 <li><a href="#recall-pointers">Recall pointers</a></li>
@@ -1628,6 +1630,146 @@ const retry = () =&gt; { setError(null); setLoading(true); setAttempt((n) =&gt; 
       from <strong>event handlers</strong>; make effects safe to repeat (cleanup, <code>ignore</code>).</li>
 </ul>
 
+<h2 id="project-features-2-3-6">Project: Features 2, 3, 6 (Fri 12/11 – Sat 12/12)</h2>
+
+<h3>Feature 2: live positions over the WebSocket</h3>
+<pre><code>useEffect(() =&gt; {
+  const ws = new WebSocket(STREAM_URL);
+  ws.onmessage = (evt) =&gt; {
+    const result = JSON.parse(evt.data) as TelemetryMessage;
+    if (result.type === 'telemetry') setFleet(result.positions);   // ignore other types (hello)
+  };
+  return () =&gt; ws.close();
+}, []);</code></pre>
+<ul>
+  <li><strong><code>JSON.parse</code> returns <code>any</code></strong> — type it. <code>as</code> is a promise to TypeScript, not a check;
+      the safe version is a <strong>type guard</strong> ("I validate data at the boundary").</li>
+  <li><strong><code>event</code> isn't reserved.</strong> As a parameter it's fine. The trap is using <code>event</code> <em>without</em>
+      declaring it — you get the deprecated <code>window.event</code>. <code>evt</code> sidesteps it.</li>
+  <li><strong>One job per effect:</strong> the socket and the Escape listener are separate effects, each with its own cleanup.</li>
+</ul>
+
+<h3>Feature 3: filter + sort (store choices, work out the list)</h3>
+<pre><code>type SortKey = 'truckId' | 'status' | 'speed' | 'heading';
+
+const compare = (x: string | number, y: string | number) =&gt;
+  typeof x === 'number' &amp;&amp; typeof y === 'number'
+    ? x - y                                   // numbers subtract
+    : String(x).localeCompare(String(y));     // anything else compares as text
+
+const shown  = statusFilter === 'all' ? fleet : fleet.filter((t) =&gt; t.status === statusFilter);
+const sorted = shown.toSorted((a, b) =&gt; compare(a[sortBy], b[sortBy]));</code></pre>
+<ul>
+  <li><strong>Why derive:</strong> <code>fleet</code> changes 10×/second. A stored filtered list would be stale instantly.</li>
+  <li><strong><code>toSorted</code>, not <code>sort</code></strong> — <code>sort</code> changes the array in place, and unfiltered, that array <em>is</em> state.</li>
+  <li><strong>Empty check on what you show</strong> (<code>sorted.length</code>), not on <code>fleet</code>.</li>
+  <li><strong><code>typeof</code> vs <code>instanceof</code>:</strong> <code>typeof</code> for primitives (number, string); <code>instanceof</code> for objects made
+      with <code>new</code> (<code>Error</code>, <code>Date</code>). Check <em>both</em> <code>x</code> and <code>y</code> — TypeScript narrows each one separately.</li>
+  <li><strong>Narrowing:</strong> in <code>sortBy === 'speed' ? ... : a[sortBy]</code>, the else branch knows <code>sortBy</code> is <code>'truckId'</code>, so <code>a[sortBy]</code> is a string.</li>
+  <li><strong>Controlled <code>&lt;select&gt;</code>:</strong> <code>value</code> + <code>onChange</code>. <code>e.target.value</code> is a plain string → <code>as SortKey</code>.</li>
+  <li><strong>JSX comments</strong> are <code>{/* ... */}</code>; a <code>// ...</code> line inside JSX renders as text.</li>
+</ul>
+
+<h3>Labels and <code>useId</code></h3>
+<pre><code>const filterId = useId();               // unique per component instance
+&lt;label htmlFor={filterId}&gt;Status&lt;/label&gt;
+&lt;select id={filterId} ...&gt;</code></pre>
+<ul>
+  <li>Two ways to connect a label: <strong>wrap</strong> the control, or <strong><code>htmlFor</code> + <code>id</code></strong> (more layout freedom; my pick).</li>
+  <li>Hard-coded ids break if the component renders twice; <code>useId</code> fixes that. One <code>useId</code> can serve several fields with suffixes.</li>
+  <li><strong>Never</strong> for list <code>key</code>s (keys come from data), and not for CSS selectors.</li>
+</ul>
+
+<h3>Feature 6, steps 1–2: select a truck, details panel</h3>
+<ul>
+  <li><strong>Clickable = <code>&lt;button&gt;</code></strong> inside the <code>&lt;li&gt;</code> (keyboard works for free); <code>aria-current</code> goes on the button, the thing that gets focus.</li>
+  <li><strong>Store the id, look up the object each render:</strong>
+      <code>const selected = fleet.find((t) =&gt; t.truckId === selectedTruckId);</code> then <code>{selected &amp;&amp; &lt;TruckDetails truck={selected} /&gt;}</code>.
+      A stored truck object would go stale; the looked-up one stays live.</li>
+</ul>
+
+<p><strong>Two ways to handle Escape:</strong></p>
+<table>
+  <tr><th></th><th><code>onKeyDown</code> prop (my pick)</th><th><code>window</code> listener in <code>useEffect</code></th></tr>
+  <tr><td>Hears the key</td><td>Only when focus is inside the component</td><td>Anywhere on the page</td></tr>
+  <tr><td>Code</td><td>One prop; React adds/removes it</td><td>Effect + add + remove (cleanup)</td></tr>
+  <tr><td>Type of <code>e</code></td><td><code>React.KeyboardEvent&lt;HTMLDivElement&gt;</code></td><td>The browser's <code>KeyboardEvent</code></td></tr>
+</table>
+<ul>
+  <li><strong>Bubbling:</strong> a key press starts at the focused element and travels up through its parents. One <code>onKeyDown</code> on the wrapper hears presses from any child — children don't each get a listener.</li>
+  <li><strong>Event delegation:</strong> React itself puts one real listener per event type on the app root and routes every <code>onClick</code>/<code>onKeyDown</code> from there.</li>
+</ul>
+
+<h3><code>Partial&lt;T&gt;</code> and friends</h3>
+<ul>
+  <li><code>Partial&lt;T&gt;</code> — every field optional (updates with only what changed; checking untrusted data).</li>
+  <li><code>Required&lt;T&gt;</code> (opposite), <code>Pick&lt;T, 'a' | 'b'&gt;</code> (keep some), <code>Omit&lt;T, 'a'&gt;</code> (drop some).</li>
+</ul>
+
+<h2 id="context-providers-and-hocs">Context, Providers, and why hooks replaced HOCs</h2>
+
+<h3>Context in plain words</h3>
+<p><strong>The problem — prop drilling:</strong> props only go down, one level at a time, so every component in between
+has to pass data along even if it doesn't use it.</p>
+<pre><code>Provider  ══ pipe ══════════════════════╗
+ └── App                                ║
+      └── Layout                        ║
+           └── Sidebar                  ║
+                └── Badge  ← useContext ╝  reads straight from the pipe</code></pre>
+<ol>
+  <li><strong><code>createContext()</code></strong> — makes the pipe (empty until filled).</li>
+  <li><strong>The Provider</strong> — the top of the pipe; wraps part of the tree. Only components <em>inside</em> it can read the value.</li>
+  <li><strong><code>useContext()</code></strong> — the tap; returns the current value.</li>
+</ol>
+<p><strong>Where the Provider goes:</strong> higher in the tree than <em>everything</em> that reads it — e.g. around both
+<code>Header</code> and <code>FleetPanel</code> in <code>App</code>. Call it a <strong>wrapper component</strong>, not a "higher-order component".</p>
+
+<h3>Is a Provider a store?</h3>
+<ul>
+  <li><strong><code>SelectionContext.Provider</code> (built in):</strong> a pipe. It broadcasts its <code>value</code>; it holds nothing.</li>
+  <li><strong><code>SelectionProvider</code> (the component I write):</strong> <code>useState</code> + the built-in Provider. That combination <em>acts like</em> a simple store.</li>
+</ul>
+<table>
+  <tr><th></th><th>useState + Context</th><th>Zustand</th></tr>
+  <tr><td>Holds state</td><td>Yes, via <code>useState</code></td><td>Yes</td></tr>
+  <tr><td>Shares it</td><td>To everything inside the Provider</td><td>Anywhere, no Provider</td></tr>
+  <tr><td>Re-renders on change</td><td><strong>Every</strong> reader</td><td>Only readers of the <strong>changed piece</strong></td></tr>
+</table>
+<p>Doesn't matter for one small value (a selected id); matters for big, fast-changing values (the fleet, 10×/second).</p>
+
+<h3>HOCs (<code>with{Name}</code>) and why hooks replaced them (React 16.8, 2019)</h3>
+<pre><code>// HOC: a FUNCTION that takes a component and returns a new one
+const withSelection = (Component) =&gt; (props) =&gt; {
+  const selection = useContext(SelectionContext);
+  return &lt;Component {...props} selection={selection} /&gt;;
+};
+export default withSelection(withFleet(withTheme(Header)));
+
+// Hook: a call inside the component
+const Header = () =&gt; {
+  const { selectedTruckId } = useSelection();
+  ...
+};</code></pre>
+<p><strong>HOC problems:</strong> props appear from nowhere; two HOCs injecting the same prop name collide; wrapper
+hell in DevTools; hard to type ("these props minus the injected ones").</p>
+<p><strong>Still around:</strong> <code>React.memo</code>, <code>forwardRef</code>, legacy <code>connect()</code> / <code>withRouter</code>. Recognize it; rarely write new ones.</p>
+
+<p><strong>Interview line:</strong> "Hooks replaced HOCs and render props for sharing logic, because they're explicit, composable, and easy to type."</p>
+<p><strong>Follow-up — "How?"</strong></p>
+<ol>
+  <li><strong>Explicit:</strong> the hook call is right there in the component — you see where the data comes from and can click through to it.</li>
+  <li><strong>Composable:</strong> hooks are functions, so a hook can call hooks, and <em>you</em> name the results — nothing overwrites anything.
+<pre><code>const useSelectedTruck = () =&gt; {
+  const { selectedTruckId } = useSelection();   // hook inside a hook
+  const fleet = useFleet();
+  return fleet.find((t) =&gt; t.truckId === selectedTruckId);
+};</code></pre></li>
+  <li><strong>Easy to type:</strong> a plain function signature, so TypeScript infers the return type. A HOC needs generics like <code>Omit&lt;P, 'selection'&gt;</code>.</li>
+  <li><strong>Bonus:</strong> no wrapper components — flatter tree, less rendering overhead.</li>
+</ol>
+<p><strong>One breath:</strong> "A hook is a function call inside the component, so you see the data source, you name the result,
+and TypeScript infers the type. A HOC hides all three behind a wrapper."</p>
+
 <h2 id="open-items">Open items</h2>
 
 <ul>
@@ -1837,9 +1979,15 @@ HackerRank has no MapLibre. They're kept as talking points.</p>
 
 <h2 id="sources">Sources</h2>
 
-<p>All verified reachable when added (2026-12-03, 12-05, 12-06, 12-07, 12-08, 12-09, 12-10, 12-11).</p>
+<p>All verified reachable when added (2026-12-03, 12-05, 12-06, 12-07, 12-08, 12-09, 12-10, 12-11, 12-12).</p>
 
 <ul>
+  <li><a href="https://react.dev/reference/react/useId">react.dev — <code>useId</code></a> — for accessibility ids; "should not be used to generate keys in a list."</li>
+  <li><a href="https://react.dev/learn/responding-to-events">react.dev — Responding to Events</a> — "Event propagation": events "bubble" up the tree.</li>
+  <li><a href="https://react.dev/learn/passing-data-deeply-with-context">react.dev — Passing Data Deeply with Context</a> — "Context: an alternative to passing props."</li>
+  <li><a href="https://react.dev/reference/react/createContext">react.dev — <code>createContext</code></a> — the Provider, and the default value when there's no Provider.</li>
+  <li><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/toSorted">MDN — <code>toSorted()</code></a> — "the copying version of the <code>sort()</code> method."</li>
+  <li><a href="https://www.typescriptlang.org/docs/handbook/utility-types.html">TypeScript — Utility Types</a> — <code>Partial&lt;Type&gt;</code>: "all properties of Type set to optional."</li>
   <li><a href="https://react.dev/reference/react/StrictMode">react.dev — &lt;StrictMode&gt;</a> — "one extra setup+cleanup cycle in development for every Effect."</li>
   <li><a href="https://react.dev/learn/synchronizing-with-effects#sending-analytics">react.dev — Synchronizing with Effects: Sending analytics</a> — dev double-logs are expected; production has none.</li>
   <li><a href="https://react.dev/learn/synchronizing-with-effects#fetching-data">react.dev — Synchronizing with Effects: Fetching data</a> — the <code>let ignore = false</code> pattern; cleanup should "either abort the fetch or ignore its result."</li>
