@@ -1771,6 +1771,18 @@ hell in DevTools; hard to type ("these props minus the injected ones").</p>
 <p><strong>One breath:</strong> "A hook is a function call inside the component, so you see the data source, you name the result,
 and TypeScript infers the type. A HOC hides all three behind a wrapper."</p>
 
+<h3>Feature 6, step 4: selection moved into Context (Mon 12/14)</h3>
+<ul>
+  <li><strong>Files:</strong> <code>src/context/SelectionContext.ts</code> (type, context, <code>useSelection</code>) and
+      <code>src/context/SelectionProvider.tsx</code> (the Provider component only). <code>App</code> wraps everything in
+      <code>&lt;SelectionProvider&gt;</code>; <code>FleetPanel</code> swapped its <code>useState</code> for <code>useSelection()</code> — same names, nothing else changed.</li>
+  <li><strong>Why two files:</strong> lint rule <code>react-refresh/only-export-components</code> — Vite hot reload only works for
+      <code>.tsx</code> files that export only components. Hooks/contexts go in a <code>.ts</code> file.</li>
+  <li><strong>Renaming a file breaks its imports</strong> — <code>tsc</code> reports "Cannot find module".</li>
+  <li><strong><code>AppProviders</code> pattern</strong> (once there are 2+ providers): one component nests them all, keeps
+      <code>App</code> clean, keeps the order in one place, reusable in tests. Zustand needs no provider.</li>
+</ul>
+
 <h2 id="big-live-data">Big live data: "How would you handle a massive amount of drone data changing every second?"</h2>
 
 <p><strong>0. Ask first:</strong> how many (1k or 100k)? How often do they update? What does the user see (map, list, detail)? How fresh must it be?</p>
