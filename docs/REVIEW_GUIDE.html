@@ -1790,6 +1790,38 @@ and TypeScript infers the type. A HOC hides all three behind a wrapper."</p>
 <p><code>Header</code> and <code>FleetPanel</code> are siblings — no props between them. Clear in the header closes the details panel
 in <code>FleetPanel</code>, because both read one value from the Provider. "Never read" warnings mean you got a value but didn't use it.</p>
 
+<h3>Feature 6, Zustand: the selection store (<code>src/stores/selectionStore.ts</code>)</h3>
+<pre><code>export const useSelectionStore = create&lt;SelectionStore&gt;()((set) =&gt; ({
+  selectedTruckId: null,                                     // starting value (was useState(null))
+  setSelectedTruckId: (id) =&gt; set({ selectedTruckId: id }),  // action: set MERGES, then wakes only subscribers who care
+}));
+
+const id = useSelectionStore((s) =&gt; s.selectedTruckId);       // read with a selector</code></pre>
+<table>
+  <tr><th></th><th>Context (3 pieces, 2 files)</th><th>Zustand (1 file)</th></tr>
+  <tr><td>Holds state</td><td><code>useState</code> in the Provider</td><td>The store object, outside React</td></tr>
+  <tr><td>Changes it</td><td>The <code>useState</code> setter</td><td>An action that calls <code>set</code></td></tr>
+  <tr><td>Shares it</td><td>Provider around the app</td><td>Nothing — it's global</td></tr>
+  <tr><td>Reads it</td><td><code>useSelection()</code></td><td><code>useSelectionStore((s) =&gt; s.selectedTruckId)</code></td></tr>
+</table>
+<p>The extra <code>()</code> after <code>create&lt;T&gt;</code> is a Zustand TypeScript quirk — keep it.</p>
+
+<h3>Can Zustand and Context live together?</h3>
+<ul>
+  <li><strong>Yes, and most real apps use both.</strong> Context for "setup" values that rarely change and come from outside
+      (theme, language, logged-in user, config, feature flags — and library providers: router, React Query, UI kits).
+      Zustand for the app's own changing state (selection, filters, fleet data).</li>
+  <li><strong>Both at once — a store per instance:</strong> a normal Zustand store is global (one per app). For independent copies
+      (two maps side by side, a fresh store per test, one per server request), <code>createStore(...)</code> per instance and pass it
+      down with Context; components read with <code>useStore(store, selector)</code>. Context delivers the store; Zustand does the selective updates.</li>
+  <li><strong>Interview line:</strong> "Context is for passing things down, Zustand is for managing changing state. When I need a separate
+      store per component instance, I combine them: Context passes the store, Zustand runs it."</li>
+</ul>
+
+<p><strong>Feature 6 done (Mon 12/14):</strong> the same selection, built three ways by hand — props (commit <code>4830973</code>),
+Context (<code>8bfc6d6</code>), Zustand (no Provider; two selector lines per component). Removing <code>&lt;SelectionProvider&gt;</code>
+from <code>App</code> and everything still working is the proof the store needs no wrapper.</p>
+
 <h2 id="big-live-data">Big live data: "How would you handle a massive amount of drone data changing every second?"</h2>
 
 <p><strong>0. Ask first:</strong> how many (1k or 100k)? How often do they update? What does the user see (map, list, detail)? How fresh must it be?</p>

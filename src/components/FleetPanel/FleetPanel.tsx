@@ -2,7 +2,7 @@ import { useEffect, useState, useId } from "react";
 import { type TruckStatus, type TelemetryMessage, type TruckPosition } from "../../types";
 import { fetchFleet } from "../../lib/api";
 import TruckDetails from "../TruckDetails/TruckDetails";
-import { useSelection } from "../../context/SelectionContext";
+import { useSelectionStore } from "../../stores/selectionStore";
 
 const STREAM_URL = import.meta.env.VITE_FLEET_STREAM_URL ?? 'ws://localhost:8090';
 
@@ -23,8 +23,8 @@ export const FleetPanel = () => {
     const filterId = useId();
     const sortId = useId();
     const [sortBy, setSortBy] = useState<SortKey>('truckId');
-    const { selectedTruckId, setSelectedTruckId } = useSelection();
-    // const [selectedTruckId,setSelectedTruckId] = useState<string | null>(null);
+    const selectedTruckId = useSelectionStore((s) => s.selectedTruckId);
+    const setSelectedTruckId = useSelectionStore((s) => s.setSelectedTruckId);
 
     const retry = () => {
         setError(null);
