@@ -1783,6 +1783,13 @@ and TypeScript infers the type. A HOC hides all three behind a wrapper."</p>
       <code>App</code> clean, keeps the order in one place, reusable in tests. Zustand needs no provider.</li>
 </ul>
 
+<h3>Feature 6, part 3: <code>Header</code> sibling reads the same selection</h3>
+<pre><code>const { selectedTruckId, setSelectedTruckId } = useSelection();
+&lt;p&gt;Selected: {selectedTruckId ?? 'none'}&lt;/p&gt;
+{selectedTruckId &amp;&amp; &lt;button onClick={() =&gt; setSelectedTruckId(null)}&gt;Clear&lt;/button&gt;}</code></pre>
+<p><code>Header</code> and <code>FleetPanel</code> are siblings — no props between them. Clear in the header closes the details panel
+in <code>FleetPanel</code>, because both read one value from the Provider. "Never read" warnings mean you got a value but didn't use it.</p>
+
 <h2 id="big-live-data">Big live data: "How would you handle a massive amount of drone data changing every second?"</h2>
 
 <p><strong>0. Ask first:</strong> how many (1k or 100k)? How often do they update? What does the user see (map, list, detail)? How fresh must it be?</p>
